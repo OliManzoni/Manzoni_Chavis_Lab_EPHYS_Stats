@@ -131,6 +131,13 @@ cutoff = st.sidebar.slider(T["cutoff"], min_cutoff, max_cutoff, key="gaba_cutoff
 
 st.sidebar.header(T["sb_detec"])
 threshold = st.sidebar.slider(T["threshold"], 1.0, 8.0, 2.5)
+robust_z = st.sidebar.checkbox(
+    "Z-score robuste (médiane/MAD)" if lang == "Français" else "Robust z-score (median/MAD)", value=False,
+    help=("Désactivé par défaut pour conserver les résultats historiques. Activé, le z-score est calculé comme pour l’AMPA "
+          "et dépend moins de la fréquence et de la taille des événements."
+          if lang == "Français" else
+          "Off by default to preserve historical results. When on, the z-score is computed as for AMPA and depends less "
+          "on event frequency and size."))
 
 st.sidebar.header(T["sb_kinetics"])
 use_amp_filter = st.sidebar.checkbox("Filter Amplitude", value=True)
@@ -176,7 +183,7 @@ if file:
         abf = session_compute('ipsc_abf', identity, lambda: read_abf(payload))
         st.session_state.gaba_fs_nyquist = abf.dataRate / 2
         params = (identity, baseline_mode == T['dyn_detrend'], use_bessel, cutoff, is_outward, threshold,
-                  use_amp_filter, amp_limit, use_decay_filter, decay_limit, use_rise_filter, rise_limit)
+                  use_amp_filter, amp_limit, use_decay_filter, decay_limit, use_rise_filter, rise_limit, robust_z)
         res = session_compute('ipsc_results', params, lambda: analyze_ipsc(abf, *params[1:]))
         fs, times, dt = res['fs'], res['times'], res['dt']
         f_data, corr_z, valid_ev = res['f_data'], res['corr_z'], res['valid_ev']

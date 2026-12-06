@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
-from ephys_analysis import read_abf, analyze_spikes, analyze_epsc, analyze_ipsc
+from ephys_analysis import read_abf, analyze_spikes, analyze_epsc, analyze_ipsc, detect_step_window
 from ephys_io import digest, bundle
 from ephys_ui import session_compute
 from ephys_tutorials import render_beginner_guide
@@ -38,7 +38,15 @@ params = {}
 if analysis == "spikes":
     params["spike_threshold"] = st.number_input(tr("Seuil de détection (mV)", "Detection threshold (mV)"), value=0.)
     params["dvdt_threshold"] = st.number_input(tr("Seuil dV/dt (mV/ms)", "dV/dt threshold (mV/ms)"), value=15.)
-    st.caption(tr("Fenêtre d’injection : 100–600 ms, identique à la page individuelle.", "Injection window: 100–600 ms, matching the individual analysis page."))
+    w1, w2 = st.columns(2)
+    win_start_ms = w1.number_input(tr("Début de l’injection (ms)", "Injection start (ms)"), min_value=1., value=100., step=10.)
+    win_end_ms = w2.number_input(tr("Fin de l’injection (ms)", "Injection end (ms)"), min_value=2., value=600., step=10.)
+    if win_start_ms >= win_end_ms:
+        st.error(tr("Le début doit précéder la fin.", "Start must precede end.")); st.stop()
+    params["window_s"] = (win_start_ms/1000, win_end_ms/1000)
+    params["depol_block_mv"] = st.number_input(tr("Seuil du bloc de dépolarisation (mV)", "Depolarization-block threshold (mV)"), value=-45.)
+    st.caption(tr("Mêmes réglages par défaut que la page individuelle (100–600 ms, −45 mV). Le journal signale les fichiers dont le protocole diffère de la fenêtre choisie.",
+                  "Same defaults as the individual page (100–600 ms, −45 mV). The log flags files whose protocol differs from the chosen window."))
 else:
     outward = False
     if analysis == "gaba":
@@ -52,6 +60,11 @@ else:
     params["amp_limit"] = st.number_input(tr("Amplitude minimale (pA)", "Minimum amplitude (pA)"), min_value=0., value=10. if analysis == "ampa" else (5. if outward else 7.))
     params["use_rise_filter"] = st.checkbox(tr("Filtrer le temps de montée", "Filter rise time"), True)
     params["rise_limit"] = st.number_input(tr("Temps de montée maximal (ms)", "Maximum rise time (ms)"), min_value=.01, value=4. if analysis == "ampa" else (5. if outward else 1.5))
+    if analysis == "ampa":
+        params["second_pass_factor"] = st.number_input(tr("Facteur d’amplitude de la 2e passe", "Second-pass amplitude factor"), min_value=.1, max_value=2., value=.75, step=.05,
+                                                       help=tr("Seuil d’amplitude de la 2e passe = facteur × amplitude minimale.", "Second-pass amplitude limit = factor × minimum amplitude."))
+    else:
+        params["robust_z"] = st.checkbox(tr("Z-score robuste (médiane/MAD), comme l’AMPA", "Robust z-score (median/MAD), as for AMPA"), False)
     if analysis == "gaba":
         params["is_outward"] = outward
         params["use_decay_filter"] = st.checkbox(tr("Filtrer la durée équivalente charge/amplitude", "Filter charge/amplitude equivalent duration"), True)
@@ -75,7 +88,14 @@ if st.button(tr("Analyser le lot", "Analyze batch"), type="primary"):
                 if abf.sweepUnitsY != "mV":
                     raise ValueError(tr("Cette analyse attend une tension en mV.", "This analysis expects voltage in mV."))
                 r = analyze_spikes(abf, **params)
-                summaries.append(dict(meta, Vrest_mV=r["v_rest_final"], Rin_MOhms=r["rin"], Tau_ms=r["tau"],
+                detected = detect_step_window(abf)
+                if detected is not None and max(abs(detected[0]-params["window_s"][0]), abs(detected[1]-params["window_s"][1])) > .002:
+                    note = tr(f"protocole {detected[0]*1000:.1f}–{detected[1]*1000:.1f} ms différent de la fenêtre choisie",
+                              f"protocol {detected[0]*1000:.1f}–{detected[1]*1000:.1f} ms differs from the chosen window")
+                else:
+                    note = ""
+                duration = params["window_s"][1] - params["window_s"][0]
+                summaries.append(dict(meta, Vrest_mV=r["v_rest_final"], Rin_MOhms=r["rin"], Tau_ms=r["tau"], Tau_fit_ms=r["tau_fit"],
                                       Rheobase_I_pA=r["rheo_i"]*(1000 if r["unit_i"] == "nA" else 1), Rheobase_mV=r["rheo_v"]))
                 d = pd.DataFrame({
                     "Sweep": abf.sweepList, "I_inj": r["courants"], "Nb_Spikes": r["n_spikes"], "V_steady": r["v_stat"],
@@ -83,7 +103,7 @@ if st.button(tr("Analyser le lot", "Analyze batch"), type="primary"):
                     "AP_Rise_ms": r["ap_rise"], "AP_Decay_ms": r["ap_decay"],
                     "AP_AHP": np.array(r["v_thresh_list"])-np.array(r["ap_ahp"]),
                     "Excluded_Depolarization_Block": r["is_excluded_list"], "Current_Unit": r["unit_i"],
-                    "Duration_s": .5, "Frequency_Hz": np.array(r["n_spikes"])/.5,
+                    "Duration_s": duration, "Frequency_Hz": np.array(r["n_spikes"])/duration,
                 }).assign(**meta)
                 details[f"file_{i+1}_All_Sweeps"] = d
                 details[f"file_{i+1}_Sweeps"] = d.loc[~d.Excluded_Depolarization_Block]
@@ -107,7 +127,7 @@ if st.button(tr("Analyser le lot", "Analyze batch"), type="primary"):
                                       Mean_Rise_ms=d["rise"].mean() if len(d) else np.nan,
                                       Applied_Cutoff_Hz=applied["cutoff"], Duration_s=duration))
                 details[f"file_{i+1}_Events"] = d.assign(**meta)
-            log.append(dict(File=f.name, status="ok", message=""))
+            log.append(dict(File=f.name, status="ok", message=note if analysis == "spikes" else ""))
         except Exception as exc:
             log.append(dict(File=f.name, status="failed", message=str(exc)))
         progress.progress((i+1)/len(files))

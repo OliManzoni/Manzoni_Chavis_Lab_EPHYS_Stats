@@ -13,6 +13,7 @@ if english:
     st.subheader("Choose an analysis")
     st.markdown(
         "- **Synaptic plasticity (LTP/LTD):** fEPSP measurements, time normalization, and sweep-level exports.\n"
+        "- **Whole-cell EPSC plasticity:** evoked EPSC amplitude, charge and PPR in voltage clamp, with access-resistance and holding-current monitoring.\n"
         "- **Action potentials and excitability:** intrinsic properties, f-I and I-V curves.\n"
         "- **Spontaneous AMPA / GABA events:** event detection and export.\n"
         "- **Batch analysis:** process multiple ABF files, summarize by cell, and review the processing log.\n"
@@ -31,6 +32,7 @@ else:
     st.subheader("Choisir une analyse")
     st.markdown(
         "- **Plasticité synaptique (LTP/LTD)** : mesures fEPSP, normalisation temporelle et export par sweep.\n"
+        "- **Plasticité des EPSC en cellule entière** : amplitude, charge et PPR des EPSC évoqués en voltage-clamp, avec suivi de la résistance d’accès et du courant de maintien.\n"
         "- **Potentiels d’action et excitabilité** : propriétés intrinsèques, courbes f-I et I-V.\n"
         "- **Événements spontanés AMPA / GABA** : détection et export des événements.\n"
         "- **Traitement par lots** : analyse de plusieurs fichiers ABF, résumé par cellule et journal de traitement.\n"

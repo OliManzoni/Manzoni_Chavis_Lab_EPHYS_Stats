@@ -116,6 +116,8 @@ nested_label = st.selectbox(tr("Sous-unité facultative (ex. cellule dans l’an
 nested = None if nested_label == none_label else nested_label
 x = None
 random_slope = False
+bootstrap = 0
+BOOTSTRAP_SEED = 20261206
 if method == "mixed":
     factor_label = tr("Aucun", "None")
     x_label = st.selectbox(tr("Facteur répété numérique (temps ou courant), facultatif", "Optional numeric repeated factor (time or current)"),
@@ -127,9 +129,22 @@ if method == "mixed":
             "The condition × numeric-factor model estimates a linear trend. Condition differences are evaluated at the mean factor value. For nonlinear curves, use a protocol-specific analysis.",
         ))
         random_slope = st.checkbox(tr("Pente aléatoire par unité", "Random slope by unit"), value=False)
+    inference_labels = {
+        tr("Bootstrap paramétrique, 999 tirages (recommandé)", "Parametric bootstrap, 999 draws (recommended)"): 999,
+        tr("Bootstrap paramétrique, 1999 tirages (plus précis, plus lent)", "Parametric bootstrap, 1999 draws (more precise, slower)"): 1999,
+        tr("Wald asymptotique (rapide, optimiste avec peu d’animaux)", "Asymptotic Wald (fast, optimistic with few animals)"): 0,
+    }
+    bootstrap = inference_labels[st.selectbox(tr("Inférence du modèle mixte", "Mixed-model inference"), list(inference_labels))]
     st.caption(tr(
-        "IC de Wald et p-valeurs asymptotiques. Les graphes de distribution montrent les moyennes par unité ; les effets ajustés figurent dans le graphe des contrastes.",
-        "Wald confidence intervals and asymptotic p-values are used. Distribution plots show unit-level means; adjusted effects appear in the contrast plot.",
+        "Bootstrap paramétrique : le modèle ajusté sert à simuler de nouveaux jeux de données, réajustés un par un ; "
+        "la distribution obtenue calibre les p-valeurs et les IC à 95 % (bootstrap-t, graine fixe donc résultat reproductible). "
+        "Avec peu d’animaux, l’approximation de Wald rejette trop souvent l’hypothèse nulle. Compter de quelques secondes à "
+        "une ou deux minutes par mesure selon la structure du modèle. Les graphes de distribution montrent les moyennes par unité ; "
+        "les effets ajustés figurent dans le graphe des contrastes.",
+        "Parametric bootstrap: the fitted model simulates new data sets, each refitted; the resulting distribution calibrates "
+        "p-values and 95% CIs (bootstrap-t, fixed seed, so results are reproducible). With few animals, the Wald approximation "
+        "rejects the null hypothesis too often. Expect a few seconds to a minute or two per outcome depending on the model. "
+        "Distribution plots show unit-level means; adjusted effects appear in the contrast plot.",
     ))
 else:
     st.caption(tr(
@@ -151,6 +166,8 @@ if not metrics:
 
 settings = dict(method=method, condition=condition, unit=unit, nested=nested, repeated_factor=x,
                 random_slope=random_slope, metrics=metrics, correction=correction, sources=sources,
+                mixed_inference=(f"parametric bootstrap-t, B={bootstrap}, seed={BOOTSTRAP_SEED}" if bootstrap else "Wald")
+                if method == "mixed" else None,
                 confidence_level=.95, confidence_intervals="pointwise, not multiplicity adjusted",
                 exclusions="complete-case per metric; no automatic outlier removal")
 signature = str(settings)
@@ -170,8 +187,14 @@ def calculate():
             retained[metric] = d
             descriptions[metric] = descriptives(d, metric, condition, unit)
             if method == "mixed":
-                r, c, diag, warnings = mixed_model(d, metric, condition, unit, nested=nested, x=x,
-                                                   random_slope=random_slope)
+                bar = st.progress(0., text=tr(f"Bootstrap paramétrique — {metric}", f"Parametric bootstrap — {metric}")) if bootstrap else None
+                try:
+                    r, c, diag, warnings = mixed_model(d, metric, condition, unit, nested=nested, x=x,
+                                                       random_slope=random_slope, bootstrap=bootstrap,
+                                                       seed=BOOTSTRAP_SEED,
+                                                       progress=(lambda f: bar.progress(f)) if bar else None)
+                finally:
+                    if bar: bar.empty()
                 coefficients.append(c)
                 diagnostics[metric] = diag
                 notes.extend(f"{metric}: {message}" for message in warnings)
@@ -213,8 +236,8 @@ if result is None:
 st.subheader(tr("Contrastes : comparaison − référence", "Contrasts: comparison − reference"))
 st.dataframe(result, use_container_width=True)
 st.caption(tr(
-    "Les p-valeurs corrigées couvrent tous les contrastes estimables affichés. Les IC à 95 % sont ponctuels, sans correction de multiplicité. Pour les tests de rangs, l’effet rapporté est une corrélation bisérielle de rang ; aucun IC de différence de moyenne n’est présenté.",
-    "Adjusted p-values cover all estimable contrasts shown. The 95% confidence intervals are pointwise and are not multiplicity-adjusted. For rank tests, the reported effect is a rank-biserial correlation; no mean-difference interval is shown.",
+    "Les p-valeurs corrigées couvrent tous les contrastes estimables affichés. Les IC à 95 % sont ponctuels, sans correction de multiplicité. Pour le modèle mixte, la colonne `inference` indique la méthode (bootstrap ou Wald) ; les valeurs de Wald restent disponibles dans les colonnes `*_wald`. Pour les tests de rangs, l’effet rapporté est une corrélation bisérielle de rang ; aucun IC de différence de moyenne n’est présenté.",
+    "Adjusted p-values cover all estimable contrasts shown. The 95% confidence intervals are pointwise and are not multiplicity-adjusted. For the mixed model, the `inference` column states the method (bootstrap or Wald); Wald values remain in the `*_wald` columns. For rank tests, the reported effect is a rank-biserial correlation; no mean-difference interval is shown.",
 ))
 if coef is not None:
     with st.expander(tr("Coefficients des modèles et interactions", "Model coefficients and interactions")):

@@ -1,55 +1,65 @@
 # Point du projet — suite d’électrophysiologie
 
-Mis à jour le 22 octobre 2026.
+Mis à jour le 6 décembre 2026. Dernière version archivée : 2.0.0 ([DOI 10.5281/zenodo.23559027](https://doi.org/10.5281/zenodo.23559027)). Les changements décrits plus bas seront archivés dans la prochaine version.
 
-## Objectif et approche
+## Objectif
 
-Fournir aux étudiants une application Streamlit regroupant les analyses spontanées AMPA/GABA, les potentiels d’action, l’excitabilité intrinsèque et la plasticité, avec statistiques adaptées et figures exportables. L’expérience du laboratoire et la concordance historique des résultats constituent le point de départ. Cette passe améliore l’organisation, les performances, les statistiques et la restitution.
+Fournir aux membres du laboratoire et aux étudiants une application Streamlit unique pour analyser les enregistrements d’électrophysiologie (plasticité fEPSP et en cellule entière, excitabilité intrinsèque, événements spontanés AMPA/GABA), regrouper les résultats et les comparer avec des statistiques adaptées aux unités biologiques, avec des figures et paramètres exportables.
 
-## Réalisé
+## Modules
 
-| Domaine | Améliorations |
-| --- | --- |
-| Application | Entrée multipage unique, accueil et sept pages d’analyse. |
-| Calculs | Extraction des fonctions numériques communes ; lecture ABF et résultats réutilisés dans la session. Le zoom ne relance plus les détecteurs. |
-| Événements | Dessin limité à la fenêtre visible, paramètres AMPA/GABA séparés, remplacement de fichier reconnu par son contenu. |
-| Lots | Traitement de plusieurs ABF AP/AMPA/GABA, résumé par cellule, résultats détaillés, journal des erreurs et ZIP. Le rhéobase du résumé est exprimé en pA. |
-| Plasticité | Invalidation des mesures lorsque les fenêtres/références changent, garde contre la normalisation invalide, export par sweep et par bin. |
-| Population | Agrégation cellule puis animal, conversion pA/nA, courbes individuelles et bandes calculées à partir du même tableau exporté. |
-| Statistiques | Tests indépendants et appariés, modèles mixtes avec niveau imbriqué et pente optionnels, tailles d’effet, IC, correction Holm/BH, résidus et diagnostics. |
-| Exports | CSV, PDF/SVG/PNG, identifiants biologiques et paramètres ; archives regroupées pour statistiques, courbes et lots. |
+| Page | Fichier | Entrées | Sorties principales |
+| --- | --- | --- | --- |
+| Plasticité fEPSP | `1_📊_LTP_LTD.py` | 2 ABF (baseline, post avec CNQX) | amplitude et charge normalisées, bins, CSV par sweep |
+| Plasticité EPSC en cellule entière | `8_🔬_Whole_Cell_EPSC_Plasticity.py` | 2 ABF voltage-clamp (baseline, post) | amplitude, charge, PPR, Rs, Rm, Ihold par sweep ; résumé par cellule |
+| Excitabilité | `2_⚡_Spike_Analysis.py` | 1 ABF current-clamp | Vrest, Rin, τm, rhéobase, propriétés du PA, courbes f-I / I-V |
+| sEPSC AMPA / sIPSC GABA | `3_…`, `4_…` | 1 ABF (1er sweep, 1er canal) | événements retenus, fréquence, amplitude, cinétique, charge |
+| Lots | `5_📦_Batch_Analysis.py` | plusieurs ABF | résumé par cellule, détails, journal, ZIP |
+| Courbes de population | `6_📈_Averaged_Curves.py` | CSV `_Sweeps` d’excitabilité | moyennes par cellule puis animal, SEM ou IC 95 % |
+| Statistiques | `7_⚖️_Statistical_Comparison.py` | CSV longs ou groupes de fichiers | contrastes, tailles d’effet, IC, corrections, modèle mixte, diagnostics |
 
-Les tests de groupe utilisent les unités indépendantes choisies. Les comparaisons appariées sont alignées par identifiant. Les importations de plusieurs groupes sont concaténées sans fusion implicite pouvant supprimer des observations. Le changement de paramètres masque les résultats devenus obsolètes.
+Les calculs sont séparés de l’interface : `ephys_analysis.py` (excitabilité, événements), `ephys_plasticity.py` (cellule entière), `ephys_stats.py` (statistiques), `ephys_io.py` (lecture des tables, archives).
+
+## Changements de cette version
+
+**Statistiques**
+- Correction d’une incompatibilité avec statsmodels 0.15 qui empêchait tout modèle mixte d’aboutir (attribut `design_info` supprimé). Les contrastes sont désormais construits à partir des noms de termes, identiques en 0.14 et 0.15 ; `requirements.txt` limite statsmodels à `<0.16`.
+- Bootstrap paramétrique (bootstrap-t) pour le modèle mixte, proposé par défaut (999 ou 1999 tirages, graine fixe). Les p-valeurs et IC de Wald restent exportés (`*_wald`).
+- Quand l’optimiseur L-BFGS échoue sur une variance aléatoire nulle (fréquent avec peu d’animaux), l’ajustement est relancé avec des optimiseurs sans dérivées au lieu d’échouer.
+
+**Nouveau module : plasticité des EPSC en cellule entière** (voir le README et l’onglet « Méthodes » de la page).
+
+**Excitabilité**
+- Fenêtre d’injection réglable (100–600 ms par défaut), avec un avertissement si le protocole du fichier diffère ; le traitement par lots calcule la durée et la fréquence à partir de cette fenêtre.
+- Seuil du bloc de dépolarisation réglable (−45 mV par défaut).
+- Constante de temps par ajustement mono-exponentiel (`Tau_fit_ms`), ajoutée à côté de la mesure historique à 63 % (`Tau_ms`).
+- Liens de citation corrigés (le lien GitHub pointait vers la page d’accueil de GitHub) et sous-titre de la page corrigé.
+
+**Événements spontanés**
+- AMPA : la fréquence de coupure du filtre de Bessel est plafonnée à 0,95 × Nyquist dans le calcul lui-même, et pas seulement dans l’interface. Le facteur d’amplitude de la seconde passe (0,75) est documenté et réglable.
+- GABA : option de z-score robuste (médiane/MAD), désactivée par défaut.
+- Une seule définition du temps de montée 10–90 % pour l’AMPA et le GABA (les deux fonctions étaient équivalentes).
+
+**Divers** : test d’interface réparé (libellé renommé), environnement de développement (`.devcontainer`) qui lance désormais `streamlit_app.py` sans désactiver les protections CORS/XSRF, libellés d’export bilingues.
 
 ## Contrôles réalisés
 
-- **11 tests automatisés réussis** : accords avec SciPy, direction et intervalles des différences, effectifs indépendants, appariement, familles de comparaisons, cas dégénérés, import décimal français, modèle mixte sur données simulées, formats d’export et parcours d’interface.
-- Sur un ABF réel d’excitabilité de **26 sweeps**, les **27 sorties** du calcul réorganisé sont identiques à celles de la copie conservée avant cette réorganisation, valeurs manquantes comprises.
-- Les calculs AMPA et GABA ont été comparés à cette même copie sur un extrait réel de 1,2 seconde, avec et sans correction dynamique de la ligne de base : sorties contrôlées identiques.
-- Les interfaces AMPA/GABA ont également été exercées avec un ABF synthétique contenant des événements ; un changement de zoom conserve les résultats en mémoire.
-- Le parcours par lots a produit les tableaux et l’archive sur un ABF réel d’excitabilité.
-- Le parcours LTP/LTD a été exercé avec une paire réelle baseline/post : extraction, exports et invalidation après changement d’une fenêtre de mesure.
-- La syntaxe Python de la suite active a été contrôlée.
+- **28 tests automatisés** réussis avec statsmodels 0.14.6 et 0.15.0 : accords avec SciPy, appariement, unités indépendantes, familles de comparaisons, modèle mixte imbriqué, bootstrap (reproductibilité, absence d’effet, structure imbriquée avec pente aléatoire), excitabilité sur une cellule passive simulée (τ, Rin, fenêtre lue dans la commande), détecteurs AMPA/GABA, mesures de cellule entière (amplitude, PPR, Rs, Rt, Rm, Ihold, signalement de Rs) et exécution complète de la nouvelle page sur des fichiers ABF.
+- **Non-régression** : sur un enregistrement simulé de 20 s contenant 150 événements, les sorties AMPA et GABA avec les réglages par défaut sont identiques à celles de la version 2.0.0, avec et sans ligne de base dynamique. Les 27 sorties de l’analyse d’excitabilité sont identiques sur une cellule simulée de 9 sweeps.
+- **Calibration du modèle mixte** : 150 jeux de données simulés sans effet (3 animaux par groupe, 4 mesures par animal). Faux positifs au seuil de 5 % : 12,7 % avec Wald, 4,7 % avec le bootstrap paramétrique (99 tirages par jeu de données).
 
-Ces comparaisons vérifient la conservation des résultats pendant la réorganisation. La copie de référence est celle du début de cette passe, après les premières corrections de cette conversation ; elle ne représente pas les scripts originaux antérieurs à toutes les modifications. Aucun facteur global d’accélération n’a été mesuré.
+Ces contrôles reposent sur des données simulées et ne remplacent pas une vérification sur des enregistrements réels du laboratoire, en particulier pour la nouvelle page en cellule entière (valeurs de Rs selon le filtrage et la fréquence d’échantillonnage du montage).
 
-## Évolutions de mesure déjà introduites dans la conversation
+## Limites connues
 
-La première passe avait corrigé les temps de montée par franchissements interpolés, les intervalles entre événements retenus, les limites des filtres par rapport à Nyquist et le calcul de fréquence à partir de la durée analysée. Ces changements sont distincts de la réorganisation numérique contrôlée ci-dessus.
+- Les détecteurs spontanés traitent le premier sweep du premier canal.
+- Le modèle mixte est gaussien, avec une condition catégorielle et éventuellement un facteur numérique linéaire ; les modèles généralisés, les effets croisés et les plans factoriels arbitraires ne sont pas couverts. Le bootstrap prend de quelques secondes à une ou deux minutes par mesure.
+- Plasticité en cellule entière : le PPR n’est pas corrigé de la queue du premier EPSC ; Rs est estimée au pic du transitoire capacitif et dépend donc du filtrage et de l’échantillonnage.
+- Les courbes de population ne traitent que les fichiers d’excitabilité ; la moyenne de population des cinétiques de plasticité reste à ajouter.
+- Le paramètre `use_container_width` de Streamlit est signalé comme obsolète ; il fonctionne encore avec Streamlit 1.68.
 
-## Changements visibles dans les exports
+## Prochaines étapes possibles
 
-- Métadonnées Condition, Animal_ID et Cell_ID ; durée et fréquence ajoutées aux exports d’excitabilité.
-- Sweeps exclus du calcul d’excitabilité conservés dans un export distinct avec leur indicateur d’exclusion.
-- Plasticité : les colonnes de dispersion portent désormais les noms `Amp_sem`, `Amp_sd`, `Ch_sem`, `Ch_sd`, avec `N_sweeps`. Elles remplacent les anciennes colonnes nommées CI95, qui décrivaient les sweeps d’un même enregistrement.
-- Les résumés par cellule et les paramètres complètent les exports d’événements.
-
-## Périmètre actuel
-
-Les détecteurs spontanés traitent le premier sweep du premier canal. La fenêtre d’injection de l’excitabilité reste 100–600 ms. Le traitement par lots couvre AP, AMPA et GABA ; la plasticité conserve son parcours baseline/post individuel.
-
-Le modèle mixte est gaussien, avec une condition catégorielle et éventuellement un facteur numérique linéaire. Il permet des mesures répétées et une structure imbriquée dans les limites documentées ; les modèles généralisés, les effets croisés complexes et les plans factoriels arbitraires restent des extensions. Les intervalles sont ponctuels, les p ajustées sont indiquées séparément.
-
-La suite locale est utilisable. Le déploiement Streamlit distant et son parcours complet sur l’hébergement restent à effectuer. L’accès GitHub est disponible dans cette conversation. Une proposition séparée de README bilingue pour l’application LTP/LTD du dépôt `OliManzoni/Manzoni_Chavis_Lab_EPHYS_Stats` est ouverte en [pull request 1](https://github.com/OliManzoni/Manzoni_Chavis_Lab_EPHYS_Stats/pull/1). Le code de la suite locale n’a pas été synchronisé avec ce dépôt : son contenu actuel est l’application de plasticité, tandis que la suite locale rassemble plusieurs analyses.
-
-Le LMT et les anciennes copies de scripts restent hors du périmètre de cette étape.
+- Page de moyenne de population pour les cinétiques de plasticité (fEPSP et cellule entière).
+- Traitement par lots des enregistrements de plasticité en cellule entière.
+- Vérification de la nouvelle page sur des enregistrements réels, puis publication d’une version 2.1.0 sur Zenodo.

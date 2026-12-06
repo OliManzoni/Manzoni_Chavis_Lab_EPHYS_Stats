@@ -6,6 +6,9 @@ import pyabf
 from scipy.signal import find_peaks
 from scipy.ndimage import gaussian_filter1d
 from scipy import signal, integrate, ndimage
+from scipy.optimize import curve_fit
+
+DEFAULT_STEP_WINDOW_S = (0.1, 0.6)
 
 
 def read_abf(payload):
@@ -20,16 +23,66 @@ def read_abf(payload):
         path.unlink(missing_ok=True)
 
 
-def analyze_spikes(abf, spike_threshold, dvdt_threshold):
+def detect_step_window(abf, tolerance=1e-6):
+    """Current-step window (s) read from the command waveform, or None.
+
+    Uses the sweep whose command departs most from its holding value and returns the
+    first and last sample where it differs from that holding value.
+    """
+    best, best_size = None, 0.
+    for sweep in abf.sweepList:
+        abf.setSweep(sweep)
+        command = np.asarray(abf.sweepC, dtype=float)
+        if command.size == 0:
+            continue
+        deviation = np.abs(command - command[0])
+        if deviation.max() > max(best_size, tolerance):
+            best_size = deviation.max()
+            changed = np.flatnonzero(deviation > 0.5 * deviation.max())
+            best = (changed[0] / abf.dataRate, (changed[-1] + 1) / abf.dataRate)
+    abf.setSweep(0)
+    return best
+
+
+def fit_membrane_tau(trace, idx_start, sr):
+    """Mono-exponential membrane time constant (ms) of a hyperpolarizing step.
+
+    Fit from step onset to the voltage minimum (before any sag), V(t) = V∞ + (V0 − V∞)·e^(−t/τ).
+    Returns NaN if the segment is too short or the fit fails.
+    """
+    response = np.asarray(trace[idx_start:], dtype=float)
+    if response.size < 10:
+        return np.nan
+    stop = int(np.argmin(response)) + 1
+    segment = response[:stop]
+    if segment.size < 10:
+        return np.nan
+    t_ms = np.arange(segment.size) * 1000.0 / sr
+    v0, vmin = float(np.mean(trace[max(0, idx_start - int(sr * .005)):idx_start])), float(segment[-1])
+    guess = max(t_ms[-1] / 3, 1000.0 / sr)
+    try:
+        (v_inf, amplitude, tau), _ = curve_fit(lambda t, a, b, c: a + b * np.exp(-t / c), t_ms, segment,
+                                               p0=(vmin, v0 - vmin, guess),
+                                               bounds=([-np.inf, -np.inf, 1000.0 / sr], [np.inf, np.inf, 1000.0]),
+                                               maxfev=5000)
+    except (RuntimeError, ValueError):
+        return np.nan
+    return float(tau) if np.isfinite(tau) else np.nan
+
+
+def analyze_spikes(abf, spike_threshold, dvdt_threshold, window_s=DEFAULT_STEP_WINDOW_S, depol_block_mv=-45.0):
     abf.setSweep(0)
     if abf.sweepUnitsY != 'mV' or abf.sweepUnitsC not in ('pA','nA'):
         raise ValueError('L’analyse d’excitabilité attend une tension en mV et une commande en pA ou nA.')
-    if abf.sweepLengthSec < 0.6:
-        raise ValueError('Le protocole actuel attend des sweeps couvrant 100–600 ms.')
+    w_start, w_end = float(window_s[0]), float(window_s[1])
+    if not 0 < w_start < w_end:
+        raise ValueError('La fenêtre d’injection doit commencer après 0 s et se terminer après son début.')
+    if abf.sweepLengthSec < w_end:
+        raise ValueError(f'Les sweeps doivent couvrir la fenêtre d’injection ({w_start*1000:.0f}–{w_end*1000:.0f} ms).')
     unit_i, unit_v = abf.sweepUnitsC, abf.sweepUnitsY
     sr = abf.dataRate
-    dt_ms = (1.0 / sr) * 1000.0  
-    idx_start, idx_end = int(sr * 0.1), int(sr * 0.6) 
+    dt_ms = (1.0 / sr) * 1000.0
+    idx_start, idx_end = int(round(sr * w_start)), int(round(sr * w_end))
 
     courants, v_stat, v_peak, v_rest_list, n_spikes = [], [], [], [], []
     v_thresh_list, ap_amps, ap_widths, ap_rise, ap_decay, ap_ahp = [], [], [], [], [], []
@@ -58,13 +111,13 @@ def analyze_spikes(abf, spike_threshold, dvdt_threshold):
 
         if num_spikes > 0:
             has_reached_rheobase = True # La cellule a prouvé qu'elle pouvait décharger
-            if i_cmd > 0 and v_s > -45:
+            if i_cmd > 0 and v_s > depol_block_mv:
                 # Arrêt précoce : On demande num_spikes > 1 pour ne pas faussement exclure la rhéobase
                 if num_spikes > 1 and peaks[-1] < int((idx_end - idx_start) * 0.6):
                     is_depol_block = True
         else:
             # 0 Spike : Est-ce un Depol Block ou juste avant la rhéobase ?
-            if i_cmd > 0 and v_s > -45:
+            if i_cmd > 0 and v_s > depol_block_mv:
                 # Ne déclenche le bloc que si on a déjà dépassé la rhéobase lors d'un sweep précédent
                 if has_reached_rheobase:
                     is_depol_block = True
@@ -146,41 +199,21 @@ def analyze_spikes(abf, spike_threshold, dvdt_threshold):
         cross_t = np.where(abf.sweepY[idx_start:idx_end] <= v_targ)[0]
         if len(cross_t)>0: 
             tau = (cross_t[0]/sr)*1000.0
+        tau_fit = fit_membrane_tau(abf.sweepY[:idx_end], idx_start, sr)
+    else:
+        tau_fit = np.nan
 
     # Recherche de la Rhéobase uniquement parmi les sweeps valides
     rheo_idx_global = next((i for i in valid_indices if n_spikes[i] > 0), None)
     rheo_v = v_thresh_list[rheo_idx_global] if rheo_idx_global is not None else np.nan
     rheo_i = courants[rheo_idx_global] if rheo_idx_global is not None else np.nan
 
-    return {'unit_i': unit_i, 'unit_v': unit_v, 'sr': sr, 'dt_ms': dt_ms, 'idx_start': idx_start, 'idx_end': idx_end, 'courants': courants, 'v_stat': v_stat, 'v_peak': v_peak, 'v_rest_list': v_rest_list, 'n_spikes': n_spikes, 'v_thresh_list': v_thresh_list, 'ap_amps': ap_amps, 'ap_widths': ap_widths, 'ap_rise': ap_rise, 'ap_decay': ap_decay, 'ap_ahp': ap_ahp, 'sweep_all_ahps_indices': sweep_all_ahps_indices, 'excluded_sweeps': excluded_sweeps, 'is_excluded_list': is_excluded_list, 'valid_indices': valid_indices, 'v_rest_final': v_rest_final, 'rin': rin, 'tau': tau, 'rheo_idx_global': rheo_idx_global, 'rheo_v': rheo_v, 'rheo_i': rheo_i}
-
-
-def calculate_rise_time_expert(segment_y, dt):
-    segment_y = np.asarray(segment_y, dtype=float)
-    if segment_y.size < 4 or not np.all(np.isfinite(segment_y)):
-        return np.nan
-    peak_idx = int(np.argmax(segment_y))
-    peak = float(segment_y[peak_idx])
-    if peak_idx < 2 or peak <= 0:
-        return np.nan
-    rising = segment_y[: peak_idx + 1]
-    crossings = []
-    for fraction in (0.10, 0.90):
-        level = fraction * peak
-        above = np.flatnonzero(rising >= level)
-        if not above.size:
-            return np.nan
-        idx = int(above[0])
-        if idx == 0 or rising[idx] == rising[idx - 1]:
-            crossings.append(idx * dt)
-        else:
-            crossings.append(((idx - 1) + (level - rising[idx - 1]) / (rising[idx] - rising[idx - 1])) * dt)
-    return max(0.0, crossings[1] - crossings[0])
+    return {'unit_i': unit_i, 'unit_v': unit_v, 'sr': sr, 'dt_ms': dt_ms, 'idx_start': idx_start, 'idx_end': idx_end, 'courants': courants, 'v_stat': v_stat, 'v_peak': v_peak, 'v_rest_list': v_rest_list, 'n_spikes': n_spikes, 'v_thresh_list': v_thresh_list, 'ap_amps': ap_amps, 'ap_widths': ap_widths, 'ap_rise': ap_rise, 'ap_decay': ap_decay, 'ap_ahp': ap_ahp, 'sweep_all_ahps_indices': sweep_all_ahps_indices, 'excluded_sweeps': excluded_sweeps, 'is_excluded_list': is_excluded_list, 'valid_indices': valid_indices, 'v_rest_final': v_rest_final, 'rin': rin, 'tau': tau, 'tau_fit': tau_fit, 'window_s': (w_start, w_end), 'depol_block_mv': depol_block_mv, 'rheo_idx_global': rheo_idx_global, 'rheo_v': rheo_v, 'rheo_i': rheo_i}
 
 
 def analyze_ipsc(abf, dynamic, use_bessel, cutoff, is_outward, threshold,
                  use_amp_filter, amp_limit, use_decay_filter, decay_limit,
-                 use_rise_filter, rise_limit):
+                 use_rise_filter, rise_limit, robust_z=False):
     abf.setSweep(0)
     fs, times, dt = abf.dataRate, abf.sweepX, 1000/abf.dataRate
     applied_cutoff = min(cutoff, max(1, int(.95*fs/2)))
@@ -213,7 +246,9 @@ def analyze_ipsc(abf, dynamic, use_bessel, cutoff, is_outward, threshold,
     corr_scale = np.std(best_corr)
     if not np.isfinite(corr_scale) or corr_scale == 0:
         raise ValueError("Le signal ne présente pas de variation détectable après prétraitement.")
-    corr_z = (best_corr - np.mean(best_corr)) / corr_scale
+    # Classic z-score by default (historical behaviour); the robust median/MAD option
+    # matches the AMPA detector and is less inflated by large or frequent events.
+    corr_z = robust_z_score(best_corr) if robust_z else (best_corr - np.mean(best_corr)) / corr_scale
     peaks, _ = signal.find_peaks(corr_z, height=threshold, distance=int(0.005 * fs))
 
     valid_ev = []
@@ -231,7 +266,7 @@ def analyze_ipsc(abf, dynamic, use_bessel, cutoff, is_outward, threshold,
             seg = -(k_trace[start:end] - l_base)
 
         amp = np.max(seg)
-        rise_1090 = calculate_rise_time_expert(seg, dt)
+        rise_1090 = calculate_epsc_rise_time(seg, dt)
         area = integrate.trapezoid(seg, dx=dt)
 
         estimated_decay = abs(area / amp) if amp > 0 else 0
@@ -298,9 +333,18 @@ def calculate_epsc_rise_time(segment_y, dt):
                 crossings.append(((idx - 1) + (threshold_value - y0) / (y1 - y0)) * dt)
     return max(0.0, crossings[1] - crossings[0])
 
-def analyze_epsc(abf, dynamic, use_bessel, cutoff, threshold, use_amp_filter, amp_limit, use_rise_filter, rise_limit):
+def analyze_epsc(abf, dynamic, use_bessel, cutoff, threshold, use_amp_filter, amp_limit, use_rise_filter, rise_limit,
+                 second_pass_factor=0.75):
+    """Two-pass sEPSC detection.
+
+    Pass 1: multi-template matched filter, robust z-score. Pass 2: the median waveform of
+    pass-1 events becomes the template; amplitudes are least-squares scale factors of that
+    template. Because a scaled amplitude underestimates noisy single-point peaks, the
+    amplitude filter of pass 2 uses ``second_pass_factor`` × the pass-1 limit (0.75 by default).
+    """
     abf.setSweep(0)
     fs, times, dt = abf.dataRate, abf.sweepX, 1000/abf.dataRate
+    applied_cutoff = min(cutoff, max(1, int(.95*fs/2)))
 
     if dynamic:
         raw_data = ndimage.median_filter(abf.sweepY, size=int(0.5 * fs))
@@ -311,7 +355,7 @@ def analyze_epsc(abf, dynamic, use_bessel, cutoff, threshold, use_amp_filter, am
     f_data = raw_data
     if use_bessel:
         nyq = 0.5 * fs
-        b, a = signal.bessel(4, cutoff/nyq, btype='low', analog=False)
+        b, a = signal.bessel(4, applied_cutoff/nyq, btype='low', analog=False)
         f_data = signal.filtfilt(b, a, raw_data)
 
     detect_trace = -f_data 
@@ -372,7 +416,7 @@ def analyze_epsc(abf, dynamic, use_bessel, cutoff, threshold, use_amp_filter, am
             seg = -(f_data[start:end] - l_base)
             scale_factor = np.dot(seg, avg_waveform) / (np.dot(avg_waveform, avg_waveform) + 1e-9)
 
-            if (not use_amp_filter or scale_factor >= (amp_limit * 0.75)): 
+            if (not use_amp_filter or scale_factor >= (amp_limit * second_pass_factor)): 
                 ev = {'idx': p, 'time': times[p], 'amp_scaled': scale_factor, 
                       'charge_scaled': scale_factor * template_area, 
                       'rise': calculate_epsc_rise_time(seg, dt)}
@@ -382,4 +426,8 @@ def analyze_epsc(abf, dynamic, use_bessel, cutoff, threshold, use_amp_filter, am
     return dict(has_waveforms=has_waveforms, times=times, f_data=f_data,
                 corr_z_iter=corr_z_iter if has_waveforms else None,
                 valid_ev_iter=valid_ev_iter, valid_ev_base=valid_ev_base,
-                avg_waveform=avg_waveform, dt=dt, fs=fs)
+                avg_waveform=avg_waveform, dt=dt, fs=fs, applied_cutoff=applied_cutoff)
+
+
+# Backward-compatible name: the IPSC and EPSC detectors share one 10–90 % rise-time definition.
+calculate_rise_time_expert = calculate_epsc_rise_time

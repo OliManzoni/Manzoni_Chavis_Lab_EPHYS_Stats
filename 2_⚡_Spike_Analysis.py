@@ -1,6 +1,6 @@
 from ephys_ui import recording_metadata, export_parameters
 from ephys_ui import show_figure, logo_path as get_logo_path
-from ephys_analysis import read_abf, analyze_spikes
+from ephys_analysis import read_abf, analyze_spikes, detect_step_window
 from ephys_io import digest
 from ephys_ui import session_compute
 import streamlit as st
@@ -22,7 +22,7 @@ render_beginner_guide("spikes", lang)
 
 T = {
     "title": {"Français": "Pipeline Expert : Excitabilité & Morphométrie", "English": "Expert Pipeline: Excitability & Morphometry"},
-    "subtitle": {"Français": "Analyse de la Plasticité Synaptique | Standard de Publication", "English": "Synaptic Plasticity Analysis | Publication Standard"},
+    "subtitle": {"Français": "Excitabilité intrinsèque et potentiels d’action | Current-clamp", "English": "Intrinsic excitability and action potentials | Current clamp"},
     "load": {"Français": "📂 1. Chargement", "English": "📂 1. Upload File"},
     "upload_btn": {"Français": "Charger un fichier ABF", "English": "Upload an ABF file"},
     "settings": {"Français": "⚙️ 2. Réglages de Détection", "English": "⚙️ 2. Detection Settings"},
@@ -60,7 +60,9 @@ with st.expander("ℹ️ **Information Biophysique, Méthodologie & Raccourcis /
         * **Seuil d'initiation (Threshold) :** Calculé sur le premier potentiel d'action via la méthode de la première dérivée ($dV/dt \\ge 15$ mV/ms).
         * **AHP (Post-hyperpolarisation) :** Mesurée de manière robuste à l'aide d'une fenêtre glissante de 50 ms après le pic, protégée contre le bruit de crête par une période réfractaire de 3 ms. L'amplitude est calculée relativement au seuil du PA.
         * **Résistance d'entrée ($R_{in}$) :** Déterminée par régression linéaire sur la courbe Courant-Voltage des échelons hyperpolarisants.
-        * **Bloc de dépolarisation (*Depolarization Block*) :** Détecté automatiquement si le potentiel stationnaire d'un échelon dépolarisation dépasse $-45$ mV et provoque un arrêt de la décharge. Ces traces anormales sont automatiquement écartées des analyses et des fichiers d'exports. **Ne s'applique qu'après avoir atteint la rhéobase.**
+        * **Constante de temps membranaire :** deux estimations, le temps pour atteindre 63 % de la réponse (`Tau_ms`, historique) et un ajustement mono-exponentiel (`Tau_fit_ms`, plus robuste au bruit), sur le plus petit échelon hyperpolarisant.
+        * **Fenêtre d’injection :** 100–600 ms par défaut, modifiable dans le menu latéral ; l’application signale si le protocole du fichier diffère.
+        * **Bloc de dépolarisation (*Depolarization Block*) :** Détecté automatiquement si le potentiel stationnaire d'un échelon dépolarisation dépasse le seuil réglable (−45 mV par défaut) et provoque un arrêt de la décharge. Ces traces anormales sont automatiquement écartées des analyses et des fichiers d'exports. **Ne s'applique qu'après avoir atteint la rhéobase.**
         
         👉 **[Aller directement au README complet au bas de la page](#readme-formalise-citation)**
         """)
@@ -70,7 +72,9 @@ with st.expander("ℹ️ **Information Biophysique, Méthodologie & Raccourcis /
         * **Spike Initiation Threshold:** Calculated on the first action potential using the first derivative method ($dV/dt \\ge 15$ mV/ms).
         * **AHP (After-Hyperpolarization):** Measured robustly using a 50 ms sliding window post-peak, protected against crest noise via a 3 ms refractory period. Amplitude is computed relative to the spike threshold.
         * **Input Resistance ($R_{in}$):** Determined by linear regression on the hyperpolarizing current-voltage relationship steps.
-        * **Depolarization Block:** Automatically flagged if the steady-state potential during a depolarizing step exceeds $-45$ mV and causes cessation of firing. These traces are automatically excluded from curves and exports. **Only applies after rheobase is reached.**
+        * **Membrane time constant:** two estimates on the smallest hyperpolarizing step: time to 63% of the response (`Tau_ms`, historical) and a mono-exponential fit (`Tau_fit_ms`, more robust to noise).
+        * **Injection window:** 100–600 ms by default, adjustable in the sidebar; the app warns when the file protocol differs.
+        * **Depolarization Block:** Automatically flagged if the steady-state potential during a depolarizing step exceeds the adjustable threshold (−45 mV by default) and causes cessation of firing. These traces are automatically excluded from curves and exports. **Only applies after rheobase is reached.**
         
         👉 **[Jump directly to the comprehensive README at the bottom](#readme-formalise-citation)**
         """)
@@ -82,6 +86,19 @@ uploaded_file = st.sidebar.file_uploader(T["upload_btn"][lang], type=["abf"])
 st.sidebar.header(T["settings"][lang])
 spike_threshold = st.sidebar.number_input(T["spike_th"][lang], value=0.0)
 dvdt_threshold = st.sidebar.number_input(T["dvdt_th"][lang], value=15.0)
+fr = lang == "Français"
+st.sidebar.markdown("**" + ("Fenêtre d’injection (ms)" if fr else "Injection window (ms)") + "**")
+col_w1, col_w2 = st.sidebar.columns(2)
+win_start_ms = col_w1.number_input("Début" if fr else "Start", min_value=1.0, value=100.0, step=10.0, key="spikes_win_start")
+win_end_ms = col_w2.number_input("Fin" if fr else "End", min_value=2.0, value=600.0, step=10.0, key="spikes_win_end")
+depol_block_mv = st.sidebar.number_input(
+    "Seuil du bloc de dépolarisation (mV)" if fr else "Depolarization-block threshold (mV)", value=-45.0, step=1.0,
+    help=("Un sweep dépolarisant dont le potentiel stationnaire dépasse ce seuil, après la rhéobase, et dont la décharge s’arrête tôt est exclu."
+          if fr else "After rheobase, a depolarizing sweep whose steady-state potential exceeds this value and whose firing stops early is excluded."))
+if win_start_ms >= win_end_ms:
+    st.sidebar.error("Le début doit précéder la fin." if fr else "Start must precede end.")
+    st.stop()
+window_s = (win_start_ms / 1000.0, win_end_ms / 1000.0)
 
 if uploaded_file is not None:
     metadata = recording_metadata('spikes', uploaded_file.name)
@@ -89,7 +106,15 @@ if uploaded_file is not None:
     identity = digest(payload)
     try:
         abf = session_compute('spike_abf', identity, lambda: read_abf(payload))
-        result = session_compute('spike_results', (identity, spike_threshold, dvdt_threshold), lambda: analyze_spikes(abf, spike_threshold, dvdt_threshold))
+        detected = detect_step_window(abf)
+        if detected is not None and (abs(detected[0]-window_s[0]) > 0.002 or abs(detected[1]-window_s[1]) > 0.002):
+            st.warning((f"Le protocole du fichier injecte le courant de {detected[0]*1000:.1f} à {detected[1]*1000:.1f} ms, "
+                        f"alors que la fenêtre d’analyse est {win_start_ms:.0f}–{win_end_ms:.0f} ms. Ajustez la fenêtre dans le menu latéral si besoin.")
+                       if fr else
+                       (f"The file protocol injects current from {detected[0]*1000:.1f} to {detected[1]*1000:.1f} ms, "
+                        f"but the analysis window is {win_start_ms:.0f}–{win_end_ms:.0f} ms. Adjust the window in the sidebar if needed."))
+        result = session_compute('spike_results', (identity, spike_threshold, dvdt_threshold, window_s, depol_block_mv),
+                                 lambda: analyze_spikes(abf, spike_threshold, dvdt_threshold, window_s=window_s, depol_block_mv=depol_block_mv))
         unit_i = result['unit_i']
         unit_v = result['unit_v']
         sr = result['sr']
@@ -114,6 +139,7 @@ if uploaded_file is not None:
         v_rest_final = result['v_rest_final']
         rin = result['rin']
         tau = result['tau']
+        tau_fit = result['tau_fit']
         rheo_idx_global = result['rheo_idx_global']
         rheo_v = result['rheo_v']
         rheo_i = result['rheo_i']
@@ -125,10 +151,13 @@ if uploaded_file is not None:
 
         # --- DASHBOARD ---
         st.subheader(T["global_metrics"][lang])
-        c1, c2, c4, c5 = st.columns(4)
+        c1, c2, c4, c4b, c5 = st.columns(5)
         c1.metric("Vrest", f"{v_rest_final:.1f} mV")
         c2.metric("Rin", f"{rin:.1f} MΩ")
-        c4.metric("Tau_m", f"{tau:.1f} ms")
+        c4.metric("Tau_m (63 %)", f"{tau:.1f} ms")
+        c4b.metric("Tau_m (fit exp.)", f"{tau_fit:.1f} ms" if np.isfinite(tau_fit) else "N/A",
+                   help=("Ajustement mono-exponentiel du plus petit échelon hyperpolarisant, de l’ouverture au minimum de tension (avant le sag)."
+                         if fr else "Mono-exponential fit of the smallest hyperpolarizing step, from onset to the voltage minimum (before sag)."))
         c5.metric(T["rheo_th"][lang], f"{rheo_v:.1f} mV" if not np.isnan(rheo_v) else "N/A")
 
         st.divider()
@@ -236,7 +265,7 @@ if uploaded_file is not None:
             "File": [uploaded_file.name], 
             "Vrest_mV": [v_rest_final], 
             "Rin_MOhms": [rin],
-            "Tau_ms": [tau], 
+            "Tau_ms": [tau], "Tau_fit_ms": [tau_fit],
             f"Rheobase_I_{unit_i}": [rheo_i], 
             "Rheobase_mV": [rheo_v]
         })
@@ -258,7 +287,8 @@ if uploaded_file is not None:
         df_sweeps_all['Frequency_Hz'] = df_sweeps_all.Nb_Spikes / df_sweeps_all.Duration_s
         df_sweeps_all['Excluded_Depolarization_Block'] = is_excluded_list
         export_parameters(dict(metadata=metadata, file_sha256=identity, spike_threshold=spike_threshold,
-                               dvdt_threshold=dvdt_threshold, window_s=[.1,.6], excluded_sweeps=excluded_sweeps), key='spikes')
+                               dvdt_threshold=dvdt_threshold, window_s=list(window_s), depol_block_mv=depol_block_mv,
+                               protocol_window_detected_s=detected, excluded_sweeps=excluded_sweeps), key='spikes')
         st.download_button('Exporter tous les sweeps avec les exclusions', df_sweeps_all.to_csv(index=False), f'{uploaded_file.name}_All_Sweeps.csv')
         # Filtrer le tableau des sweeps pour exclure les traces concernées de l'exportation
         df_sweeps_filtered = df_sweeps_all[~df_sweeps_all['Sweep'].isin(excluded_sweeps)].reset_index(drop=True)
@@ -285,7 +315,8 @@ if uploaded_file is not None:
                 Si vous utilisez ce code ou cette pipeline pour une publication scientifique, merci d'inclure la citation et le DOI suivants :
                 > **Chavis-Manzoni Lab (2026).** *Expert Pipeline: Neural Excitability & Morphometry.*
                 > **DOI :** [10.5281/zenodo.19912621](https://doi.org/10.5281/zenodo.19912621)
-                > **Github :** [github.com/ManzoniLab/ElectrophyPipeline](https://github.com)
+                > **Suite complète (DOI concept Zenodo) :** [10.5281/zenodo.19910815](https://doi.org/10.5281/zenodo.19910815)
+                > **GitHub :** [OliManzoni/Manzoni_Chavis_Lab_EPHYS_Stats](https://github.com/OliManzoni/Manzoni_Chavis_Lab_EPHYS_Stats)
                 """)
             else:
                 st.markdown("""
@@ -304,7 +335,8 @@ if uploaded_file is not None:
                 If you use this code or pipeline for a scientific publication, please include the following citation and DOI:
                 > **Chavis-Manzoni Lab (2026).** *Expert Pipeline: Neural Excitability & Morphometry.*
                 > **DOI:** [10.5281/zenodo.19912621](https://doi.org/10.5281/zenodo.19912621)
-                > **Github:** [github.com/ManzoniLab/ElectrophyPipeline](https://github.com)
+                > **Full suite (Zenodo concept DOI):** [10.5281/zenodo.19910815](https://doi.org/10.5281/zenodo.19910815)
+                > **GitHub:** [OliManzoni/Manzoni_Chavis_Lab_EPHYS_Stats](https://github.com/OliManzoni/Manzoni_Chavis_Lab_EPHYS_Stats)
                 """)
 
     except Exception as exc:

@@ -188,6 +188,14 @@ use_amp_filter = st.sidebar.checkbox(T["filt_amp"], value=True)
 amp_limit = st.sidebar.number_input(T["min_amp"], min_value=0.0, value=10.0, step=1.0)
 use_rise_filter = st.sidebar.checkbox(T["filt_rise"], value=True)
 rise_limit = st.sidebar.number_input(T["max_rise"], value=4.0, step=0.1)
+second_pass_factor = st.sidebar.number_input(
+    "Facteur d’amplitude 2e passe" if lang == "Français" else "Second-pass amplitude factor",
+    min_value=0.1, max_value=2.0, value=0.75, step=0.05,
+    help=("La 2e passe mesure l’amplitude par ajustement du gabarit moyen, plus faible qu’un pic ponctuel bruité ; "
+          "son seuil vaut ce facteur × l’amplitude minimale (0,75 par défaut, valeur historique)."
+          if lang == "Français" else
+          "Pass 2 measures amplitude by fitting the mean template, which is smaller than a noisy single-point peak; "
+          "its limit is this factor × the minimum amplitude (0.75 by default, historical value)."))
 
 st.sidebar.header(T["sb_4"])
 # Amplitude agrandie au cas où pour les très gros sEPSC
@@ -218,7 +226,8 @@ if file:
         'file_name': file.name, 'baseline_mode': baseline_mode, 'use_bessel': use_bessel,
         'cutoff': st.session_state.ampa_cutoff_val, 'threshold': threshold, 
         'use_amp_filter': use_amp_filter, 'amp_limit': amp_limit, 
-        'use_rise_filter': use_rise_filter, 'rise_limit': rise_limit
+        'use_rise_filter': use_rise_filter, 'rise_limit': rise_limit,
+        'second_pass_factor': second_pass_factor
     }
     
     need_recomputation = (st.session_state.ampa_analysis_results is None or 
@@ -230,7 +239,8 @@ if file:
             try:
                 abf = session_compute('ampa_abf', current_file_digest, lambda: read_abf(file_bytes))
                 computed = analyze_epsc(abf, baseline_mode == T['dyn'], use_bessel, cutoff, threshold,
-                                        use_amp_filter, amp_limit, use_rise_filter, rise_limit)
+                                        use_amp_filter, amp_limit, use_rise_filter, rise_limit,
+                                        second_pass_factor=second_pass_factor)
                 computed['msg'] = T['msg_p2'].format(len(computed['valid_ev_base']),len(computed['valid_ev_iter'])) if computed['has_waveforms'] else T['err_p1']
                 st.session_state.ampa_analysis_results = computed
                 st.session_state.ampa_last_analysis_params = current_analysis_params

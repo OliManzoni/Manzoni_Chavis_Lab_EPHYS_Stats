@@ -117,3 +117,7 @@ Project status, checks, and known limitations are described in [POINT_PROJET.md]
 ### Citation
 
 The `CITATION.cff` file (“Cite this repository” button on GitHub) gives the current reference; author: Olivier J. Manzoni. For the specific version 2.1.0, cite its version DOI: [10.5281/zenodo.24930271](https://doi.org/10.5281/zenodo.24930271) (version 2.0.0: [10.5281/zenodo.23559027](https://doi.org/10.5281/zenodo.23559027)). For the project across all versions, use the concept DOI: [10.5281/zenodo.19910815](https://doi.org/10.5281/zenodo.19910815).
+
+## Licence / License
+
+MIT — voir / see [LICENSE](LICENSE).

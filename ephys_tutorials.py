@@ -33,7 +33,7 @@ GUIDES = {
             "Comparez un enregistrement de référence (baseline) à un enregistrement après induction.",
             [
                 "Chargez les deux fichiers ABF correspondants. Les acquisitions doivent avoir la même fréquence d’échantillonnage et la même longueur de sweep pour la soustraction CNQX.",
-                "Vérifiez l’identifiant de l’animal, l’intervalle des sweeps, la durée d’induction et la fenêtre de référence utilisée pour définir 100 %.",
+                "Vérifiez l’identifiant de l’animal, l’intervalle des sweeps et la durée d’induction (préremplis à partir des fichiers) ainsi que la fenêtre de référence utilisée pour définir 100 %.",
                 "Sélectionnez les sweeps baseline, post-induction et CNQX ; la fin des sweeps post est proposée automatiquement avant l’arrivée du CNQX, à vérifier sur la dynamique brute. Réglez ensuite le zoom, la polarité et les fenêtres de mesure du niveau de base et du pic fEPSP ; la fenêtre du pic doit commencer après la volée de fibres. Cochez la volée de fibres pour suivre la stabilité de la stimulation.",
                 "Dans l’onglet d’inspection, vérifiez visuellement les traces et les fenêtres. Revenez aux réglages si le pic ou la ligne de base sont mal définis.",
                 "Lancez l’extraction, examinez les mesures brutes et normalisées (la charge est la mesure principale ; l’amplitude et la pente 20–80 % sont fournies à côté), puis exportez le tableau CSV et les figures.",
@@ -44,7 +44,7 @@ GUIDES = {
             "Compare a baseline recording with a recording acquired after induction.",
             [
                 "Upload the matching ABF files. Sampling rate and sweep length must match for CNQX subtraction.",
-                "Check the animal identifier, sweep interval, induction duration, and reference window used to define 100%.",
+                "Check the animal identifier, the sweep interval and induction duration (prefilled from the files), and the reference window used to define 100%.",
                 "Select baseline, post-induction, and CNQX sweeps; the end of the post sweeps is proposed automatically before the CNQX wash-in, to be checked on the raw dynamics. Then set the zoom, the polarity, and the measurement windows for baseline and the fEPSP peak; the peak window must start after the fibre volley. Tick the fibre volley to monitor stimulus stability.",
                 "Inspect the traces and windows in the inspection tab. Adjust the settings if the peak or baseline is misplaced.",
                 "Run extraction, review raw and normalized measurements (charge is the main measure; amplitude and the 20–80% slope are given alongside), then export the CSV table and figures.",
@@ -82,7 +82,7 @@ GUIDES = {
             "Guide débutant — Potentiels d’action et excitabilité",
             "Analysez un enregistrement en current-clamp pour décrire l’excitabilité intrinsèque et la forme des potentiels d’action.",
             [
-                "Chargez un fichier ABF en tension (mV) avec des sweeps de courant injecté. Vérifiez les unités et le protocole d’injection.",
+                "Chargez un fichier ABF en tension (mV) avec des sweeps de courant injecté. La fenêtre d’injection est lue dans le protocole du fichier (pClamp décale souvent l’échelon après 100 ms) ; vérifiez-la dans le menu latéral.",
                 "Réglez le seuil de potentiel d’action et le seuil dV/dt. Ces réglages influencent la détection : inspectez toujours les sweeps.",
                 "Examinez les mesures de repos, résistance d’entrée, constante de temps, rhéobase et morphologie des potentiels d’action.",
                 "Vérifiez les sweeps exclus pour bloc de dépolarisation et les courbes f-I / I-V avant de retenir les résultats.",
@@ -93,7 +93,7 @@ GUIDES = {
             "Beginner guide — Action potentials and excitability",
             "Analyze a current-clamp recording to describe intrinsic excitability and action-potential shape.",
             [
-                "Upload an ABF file containing voltage (mV) and injected-current sweeps. Check the units and injection protocol.",
+                "Upload an ABF file containing voltage (mV) and injected-current sweeps. The injection window is read from the file protocol (pClamp often shifts the step after 100 ms); check it in the sidebar.",
                 "Set the action-potential voltage threshold and dV/dt threshold. These settings affect detection, so inspect the sweeps.",
                 "Review resting properties, input resistance, time constant, rheobase, and action-potential morphology.",
                 "Check sweeps excluded for depolarization block and inspect the f-I / I-V curves before using the results.",
@@ -132,7 +132,7 @@ GUIDES = {
             [
                 "Chargez un fichier ABF en courant (pA). L’outil analyse le premier canal et, par défaut, tous les sweeps mis bout à bout.",
                 "Choisissez la polarité observée dans vos conditions d’enregistrement (courants entrants ou sortants).",
-                "Réglez la ligne de base, le filtre et le seuil, puis activez ou ajustez les filtres d’amplitude, de montée et de décroissance.",
+                "Réglez la ligne de base, le filtre et le seuil, puis ajustez les filtres d’amplitude, de montée et de décroissance. Par défaut : z-score robuste, seuil 3, amplitude ≥ 10 pA (5 pA en sortant), montée ≤ 5 ms, durée équivalente ≤ 50 ms.",
                 "Inspectez les événements retenus et les formes d’onde moyennes. Confirmez que la polarité et les filtres correspondent au signal attendu.",
                 "Vérifiez les mesures par événement et le résumé, puis exportez les tableaux, paramètres et figures.",
             ],
@@ -143,7 +143,7 @@ GUIDES = {
             [
                 "Upload an ABF file recorded in current (pA). The tool analyzes the first channel and, by default, every sweep joined end to end.",
                 "Choose the polarity observed under your recording conditions (inward or outward currents).",
-                "Set baseline, filter, and threshold, then enable or adjust amplitude, rise-time, and decay filters.",
+                "Set baseline, filter, and threshold, then adjust amplitude, rise-time, and decay filters. Defaults: robust z-score, threshold 3, amplitude ≥ 10 pA (5 pA outward), rise ≤ 5 ms, equivalent duration ≤ 50 ms.",
                 "Inspect retained events and average waveforms. Confirm that polarity and filters match the expected signal.",
                 "Review event-level measurements and the summary, then export tables, settings, and figures.",
             ],
@@ -156,7 +156,7 @@ GUIDES = {
             [
                 "Choisissez potentiels d’action, événements AMPA, événements GABA, ou plasticité (fEPSP ou cellule entière). Un lot ne peut contenir qu’un seul type d’analyse.",
                 "Chargez les fichiers ABF et renseignez Condition, Animal_ID et Cell_ID dans le tableau de métadonnées. Pour la plasticité, chargez séparément baselines et fichiers post, puis vérifiez les associations proposées.",
-                "Réglez les paramètres communs. Pour GABA, vérifiez aussi la polarité ; les paramètres sont appliqués à tous les fichiers du lot.",
+                "Réglez les paramètres communs. Pour GABA, vérifiez aussi la polarité ; pour l’excitabilité, la fenêtre d’injection est lue dans chaque fichier ; pour le fEPSP, l’arrivée du CNQX et la durée d’induction sont déterminées par fichier. Les paramètres sont appliqués à tous les fichiers du lot.",
                 "Lancez l’analyse et consultez le journal fichier par fichier. Corrigez ou retirez les fichiers signalés en échec.",
                 "Vérifiez le résumé et la figure, puis téléchargez l’archive contenant résultats, paramètres et journal de traitement.",
             ],
@@ -167,7 +167,7 @@ GUIDES = {
             [
                 "Choose action potentials, AMPA events, GABA events, or plasticity (fEPSP or whole cell). A batch can contain only one analysis type.",
                 "Upload ABF files and enter Condition, Animal_ID, and Cell_ID in the metadata table. For plasticity, upload baselines and post files separately, then check the proposed pairs.",
-                "Set shared parameters. For GABA, also check polarity; the same settings are applied to every file in the batch.",
+                "Set shared parameters. For GABA, also check polarity; for excitability, the injection window is read from each file; for fEPSP, the CNQX wash-in and induction duration are determined per file. The same settings are applied to every file in the batch.",
                 "Run the analysis and review the per-file log. Fix or remove files marked as failed.",
                 "Review the summary and figure, then download the archive containing results, settings, and processing log.",
             ],

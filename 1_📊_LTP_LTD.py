@@ -97,8 +97,8 @@ In synaptic plasticity research (LTP/LTD), the precision of "Time 0" and the sta
 
 ### 📖 User Manual (Workflow)
 **1. Data Loading:** Import your Baseline and Post-Induction traces.
-**2. Protocol Definition:** Specify the onset of induction (t=0) and the normalization window (reference period for 100%).
-**3. Biophysical Analysis:** After subtraction of the mean CNQX trace, the algorithm extracts for every sweep the initial slope (least-squares regression between 20 and 80% of the peak, on the rising phase immediately preceding it), the peak amplitude and the area. All values are positive whatever the chosen polarity. The fibre volley can be measured on the raw trace (the CNQX subtraction removes it) to check stimulus stability. The charge (area) is the main measure, shown first; amplitude and slope are given alongside.
+**2. Protocol Definition:** The sweep interval is read from the file and the induction duration is prefilled from the recording times of both files (check them). Choose the normalization window (reference period for 100%). The end of the analyzed post sweeps is proposed automatically before the CNQX wash-in (15-sweep margin); check it on the raw dynamics.
+**3. Biophysical Analysis:** After subtraction of the mean CNQX trace, the algorithm extracts for every sweep the area (charge), the peak amplitude and the initial slope. For the slope, the 20–80% window is located once on the mean baseline response, then each sweep's slope is fitted by regression in that fixed window (as with fixed cursors in Clampfit). The baseline variability (CV) of each measure is displayed, and a measure with CV > 30% is flagged: on small fEPSPs the slope is often much noisier than the charge. All values are positive whatever the chosen polarity. The fibre volley can be measured on the raw trace (the CNQX subtraction removes it) to check stimulus stability. The charge (area) is the main measure, shown first; amplitude and slope are given alongside.
 **4. Normalization and Binning:** Raw data are normalized relative to the baseline mean.
 Data points are subsequently grouped into temporal bins (typically 1-minute averages) to suppress stochastic noise and facilitate population-level visualization.
 
@@ -175,8 +175,8 @@ En recherche sur la plasticité synaptique (LTP/LTD), la précision du "Temps 0"
 
 ### 📖 Manuel de l'Utilisateur (Workflow)
 **1. Chargement des données :** Importez votre trace de contrôle (Baseline) et votre trace post-induction.
-**2. Définition du Protocole :** Indiquez à quelle minute l'induction a commencé (t=0) et sélectionnez la plage de temps qui servira de référence 100%.
-**3. Analyse Biophysique :** Après soustraction de la trace CNQX moyenne, l'algorithme extrait pour chaque sweep la pente initiale (régression entre 20 et 80 % du pic, sur la phase montante qui le précède immédiatement), l'amplitude au pic et l'aire. Toutes les valeurs sont positives, quelle que soit la polarité choisie. La volée de fibres peut être mesurée sur la trace brute (la soustraction CNQX la supprime) pour vérifier la stabilité de la stimulation. La charge (aire) est la mesure principale, affichée en premier ; l'amplitude et la pente sont fournies à côté.
+**2. Définition du Protocole :** L'intervalle entre sweeps est lu dans le fichier et la durée d'induction est préremplie à partir des heures d'enregistrement des deux fichiers (à vérifier). Choisissez la période de référence 100 %. La fin des sweeps post analysés est proposée automatiquement avant l'arrivée du CNQX (marge de 15 sweeps) ; vérifiez-la sur la dynamique brute.
+**3. Analyse Biophysique :** Après soustraction de la trace CNQX moyenne, l'algorithme extrait pour chaque sweep l'aire (charge), l'amplitude au pic et la pente initiale. Pour la pente, la fenêtre 20–80 % est repérée une fois sur la réponse moyenne de baseline, puis la pente de chaque sweep est ajustée par régression dans cette fenêtre fixe (comme des curseurs fixes dans Clampfit). La variabilité de chaque mesure en baseline (CV) est affichée et une mesure dont le CV dépasse 30 % est signalée : sur de petits fEPSP, la pente est souvent bien plus bruitée que la charge. Toutes les valeurs sont positives, quelle que soit la polarité choisie. La volée de fibres peut être mesurée sur la trace brute (la soustraction CNQX la supprime) pour vérifier la stabilité de la stimulation. La charge (aire) est la mesure principale, affichée en premier ; l'amplitude et la pente sont fournies à côté.
 **4. Normalisation et Binning :** Les données brutes sont normalisées par rapport à la moyenne de la baseline.
 Les points sont ensuite regroupés par bins temporels pour lisser le bruit stochastique et faciliter la visualisation.
 
@@ -300,8 +300,8 @@ if f_base and f_post:
     negative = st.sidebar.radio(tr("Polarité du fEPSP", "fEPSP polarity"),
                                 [tr("Négatif (vers le bas)", "Negative (downward)"), tr("Positif (vers le haut)", "Positive (upward)")]
                                 ).startswith(("Négatif", "Negative"))
-    st.sidebar.caption(tr("Pente : régression sur la phase montante entre 20 et 80 % du pic, en mV/ms (valeur absolue).",
-                          "Slope: regression on the rising phase between 20 and 80% of the peak, in mV/ms (absolute value)."))
+    st.sidebar.caption(tr("Pente : régression dans la fenêtre 20–80 % repérée sur la réponse moyenne de baseline, en mV/ms (valeur absolue).",
+                          "Slope: regression in the 20–80% window located on the mean baseline response, in mV/ms (absolute value)."))
     use_fv = st.sidebar.checkbox(tr("Mesurer la volée de fibres", "Measure the fibre volley"), value=False,
                                  help=tr("Mesurée sur la trace brute (la soustraction CNQX la supprime). Sert à vérifier que la stimulation reste stable.",
                                          "Measured on the raw trace (the CNQX subtraction removes it). Used to check that stimulation stays stable."))

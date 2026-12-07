@@ -42,6 +42,7 @@ metadata = st.data_editor(
 )
 params = {}
 all_sweeps = None
+auto_window = False
 if analysis == "spikes":
     params["spike_threshold"] = st.number_input(tr("Seuil de détection (mV)", "Detection threshold (mV)"), value=0.)
     params["dvdt_threshold"] = st.number_input(tr("Seuil dV/dt (mV/ms)", "dV/dt threshold (mV/ms)"), value=15.)
@@ -51,9 +52,11 @@ if analysis == "spikes":
     if win_start_ms >= win_end_ms:
         st.error(tr("Le début doit précéder la fin.", "Start must precede end.")); st.stop()
     params["window_s"] = (win_start_ms/1000, win_end_ms/1000)
+    auto_window = st.checkbox(tr("Fenêtre lue dans le protocole de chaque fichier (sinon fenêtre ci-dessus)",
+                                 "Window read from each file's protocol (otherwise the window above)"), True)
     params["depol_block_mv"] = st.number_input(tr("Seuil du bloc de dépolarisation (mV)", "Depolarization-block threshold (mV)"), value=-45.)
-    st.caption(tr("Mêmes réglages par défaut que la page individuelle (100–600 ms, −45 mV). Le journal signale les fichiers dont le protocole diffère de la fenêtre choisie.",
-                  "Same defaults as the individual page (100–600 ms, −45 mV). The log flags files whose protocol differs from the chosen window."))
+    st.caption(tr("Comme la page individuelle : fenêtre lue dans le protocole de chaque fichier (la fenêtre ci-dessus sert si la commande n’est pas enregistrée), bloc de dépolarisation à −45 mV. La fenêtre utilisée figure dans le résumé.",
+                  "As on the individual page: window read from each file's protocol (the window above applies when the command is not recorded), depolarization block at −45 mV. The window used is reported in the summary."))
 else:
     outward = False
     if analysis == "gaba":
@@ -62,11 +65,11 @@ else:
     params["dynamic"] = st.checkbox(tr("Retirer la ligne de base par médiane glissante (0,5 s)", "Remove baseline with a rolling median (0.5 s)"), True)
     params["use_bessel"] = st.checkbox(tr("Filtre Bessel", "Bessel filter"), True)
     params["cutoff"] = st.number_input(tr("Fréquence de coupure (Hz)", "Cutoff frequency (Hz)"), min_value=1, value=2000)
-    params["threshold"] = st.number_input(tr("Seuil Z-score", "Z-score threshold"), min_value=.1, value=3. if analysis == "ampa" else 2.5)
+    params["threshold"] = st.number_input(tr("Seuil Z-score", "Z-score threshold"), min_value=.1, value=3.)
     params["use_amp_filter"] = st.checkbox(tr("Filtrer l’amplitude", "Filter by amplitude"), True)
-    params["amp_limit"] = st.number_input(tr("Amplitude minimale (pA)", "Minimum amplitude (pA)"), min_value=0., value=10. if analysis == "ampa" else (5. if outward else 7.))
+    params["amp_limit"] = st.number_input(tr("Amplitude minimale (pA)", "Minimum amplitude (pA)"), min_value=0., value=5. if (analysis == "gaba" and outward) else 10.)
     params["use_rise_filter"] = st.checkbox(tr("Filtrer le temps de montée", "Filter rise time"), True)
-    params["rise_limit"] = st.number_input(tr("Temps de montée maximal (ms)", "Maximum rise time (ms)"), min_value=.01, value=4. if analysis == "ampa" else (5. if outward else 1.5))
+    params["rise_limit"] = st.number_input(tr("Temps de montée maximal (ms)", "Maximum rise time (ms)"), min_value=.01, value=4. if analysis == "ampa" else 5.)
     all_sweeps = st.checkbox(tr("Analyser tous les sweeps de chaque fichier", "Analyze every sweep of each file"), True,
                              help=tr("Sweeps mis bout à bout ; événements à moins de 20 ms d’une jonction écartés.",
                                      "Sweeps joined end to end; events within 20 ms of a junction discarded."))
@@ -74,11 +77,11 @@ else:
         params["second_pass_factor"] = st.number_input(tr("Facteur d’amplitude de la 2e passe", "Second-pass amplitude factor"), min_value=.1, max_value=2., value=.75, step=.05,
                                                        help=tr("Seuil d’amplitude de la 2e passe = facteur × amplitude minimale.", "Second-pass amplitude limit = factor × minimum amplitude."))
     else:
-        params["robust_z"] = st.checkbox(tr("Z-score robuste (médiane/MAD), comme l’AMPA", "Robust z-score (median/MAD), as for AMPA"), False)
+        params["robust_z"] = st.checkbox(tr("Z-score robuste (médiane/MAD), comme l’AMPA", "Robust z-score (median/MAD), as for AMPA"), True)
     if analysis == "gaba":
         params["is_outward"] = outward
         params["use_decay_filter"] = st.checkbox(tr("Filtrer la durée équivalente charge/amplitude", "Filter charge/amplitude equivalent duration"), True)
-        params["decay_limit"] = st.number_input(tr("Durée équivalente maximale (ms)", "Maximum equivalent duration (ms)"), min_value=.01, value=50. if outward else 4.)
+        params["decay_limit"] = st.number_input(tr("Durée équivalente maximale (ms)", "Maximum equivalent duration (ms)"), min_value=.01, value=50.)
     st.caption(tr(
         "Comme les pages individuelles, l’analyse spontanée utilise le premier canal et, par défaut, tous les sweeps. Les résultats comprennent un résumé par cellule et les événements retenus.",
         "As on the individual pages, spontaneous-event analysis uses the first channel and, by default, every sweep. Results include a per-cell summary and retained events.",
@@ -86,7 +89,8 @@ else:
 
 identities = [dict(name=f.name, sha256=digest(f.getvalue())) for f in files]
 settings = dict(analysis=analysis, parameters=params, metadata=metadata.to_dict("records"), sources=identities,
-                all_sweeps=all_sweeps if analysis != "spikes" else None)
+                all_sweeps=all_sweeps if analysis != "spikes" else None,
+                window_from_protocol=auto_window if analysis == "spikes" else None)
 signature = str(settings)
 if st.button(tr("Analyser le lot", "Analyze batch"), type="primary"):
     summaries, details, log = [], {}, []
@@ -98,15 +102,17 @@ if st.button(tr("Analyser le lot", "Analyze batch"), type="primary"):
             if analysis == "spikes":
                 if abf.sweepUnitsY != "mV":
                     raise ValueError(tr("Cette analyse attend une tension en mV.", "This analysis expects voltage in mV."))
-                r = analyze_spikes(abf, **params)
                 detected = detect_step_window(abf)
-                if detected is not None and max(abs(detected[0]-params["window_s"][0]), abs(detected[1]-params["window_s"][1])) > .002:
+                file_params = dict(params, window_s=detected) if (auto_window and detected is not None) else params
+                r = analyze_spikes(abf, **file_params)
+                if detected is not None and max(abs(detected[0]-file_params["window_s"][0]), abs(detected[1]-file_params["window_s"][1])) > .002:
                     note = tr(f"protocole {detected[0]*1000:.1f}–{detected[1]*1000:.1f} ms différent de la fenêtre choisie",
                               f"protocol {detected[0]*1000:.1f}–{detected[1]*1000:.1f} ms differs from the chosen window")
                 else:
                     note = ""
-                duration = params["window_s"][1] - params["window_s"][0]
-                summaries.append(dict(meta, Vrest_mV=r["v_rest_final"], Rin_MOhms=r["rin"], Tau_ms=r["tau"], Tau_fit_ms=r["tau_fit"],
+                duration = file_params["window_s"][1] - file_params["window_s"][0]
+                summaries.append(dict(meta, Window_start_ms=round(file_params["window_s"][0]*1000, 2), Window_end_ms=round(file_params["window_s"][1]*1000, 2),
+                                      Vrest_mV=r["v_rest_final"], Rin_MOhms=r["rin"], Tau_ms=r["tau"], Tau_fit_ms=r["tau_fit"],
                                       Rheobase_I_pA=r["rheo_i"]*(1000 if r["unit_i"] == "nA" else 1), Rheobase_mV=r["rheo_v"]))
                 d = pd.DataFrame({
                     "Sweep": abf.sweepList, "I_inj": r["courants"], "Nb_Spikes": r["n_spikes"], "V_steady": r["v_stat"],

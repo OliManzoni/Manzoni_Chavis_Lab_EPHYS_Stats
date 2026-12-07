@@ -3,7 +3,7 @@ from ephys_ui import show_figure, logo_path as get_logo_path
 from ephys_analysis import read_abf
 from ephys_io import digest
 from ephys_ui import session_compute
-from ephys_plasticity import analyze_fepsp_pair, normalize_columns, bin_columns
+from ephys_plasticity import analyze_fepsp_pair, normalize_columns, bin_columns, detect_cnqx_washin, induction_from_timestamps
 import streamlit as st
 from ephys_tutorials import render_beginner_guide
 import pyabf
@@ -229,8 +229,12 @@ if f_base and f_post:
                                                 help=tr("Prérempli avec l’Animal_ID des identifiants ; utilisé pour la colonne Portee et le nom du fichier.",
                                                         "Prefilled with the Animal_ID identifier; used for the Portee column and the file name."))
 
-    delta_t = st.sidebar.number_input(T['sweep_int'], value=10.0)
-    duree_induction = st.sidebar.number_input(T['induc_dur'], value=10.0)
+    _interval = float(getattr(abf_b, 'sweepIntervalSec', 0) or 0) or 10.0
+    delta_t = st.sidebar.number_input(T['sweep_int'], value=_interval)
+    _induction = induction_from_timestamps(abf_b, abf_p, delta_t)
+    duree_induction = st.sidebar.number_input(T['induc_dur'], value=round(_induction, 2) if _induction is not None else 10.0,
+                                              help=tr("Prérempli à partir des heures d’enregistrement des deux fichiers, quand elles sont cohérentes.",
+                                                      "Prefilled from the recording times of both files when they are consistent."))
     
     st.sidebar.subheader(T['norm_per'])
     col_n1, col_n2 = st.sidebar.columns(2)
@@ -253,7 +257,17 @@ if f_base and f_post:
     
     c_s3, c_s4 = st.sidebar.columns(2)
     pst_s = c_s3.number_input(T['post_s'], 0, abf_p.sweepCount-1, 0)
-    pst_e = c_s4.number_input(T['post_e'], 0, abf_p.sweepCount-1, max(0, abf_p.sweepCount-6))
+    def _post_sweeps():
+        out = []
+        for i in abf_p.sweepList:
+            abf_p.setSweep(i); out.append(np.array(abf_p.sweepY, dtype=float))
+        return out
+    _washin = session_compute('ltp_washin', identity_p, lambda: detect_cnqx_washin(abf_p.sweepX, _post_sweeps(), (0.03, 0.1), (0.108, 0.14)))
+    _post_end_default = max(0, (_washin - 15) if _washin is not None else abf_p.sweepCount - 6)
+    pst_e = c_s4.number_input(T['post_e'], 0, abf_p.sweepCount-1, _post_end_default)
+    if _washin is not None:
+        st.sidebar.info(tr(f"Arrivée du CNQX détectée vers le sweep post {_washin} : « Post : fin » est proposé à {_post_end_default} (marge de 15 sweeps). Vérifiez sur la dynamique brute.",
+                           f"CNQX wash-in detected around post sweep {_washin}: “Post: end” is proposed at {_post_end_default} (15-sweep margin). Check the raw dynamics."))
 
     st.sidebar.subheader(T['cnqx_ref'])
     cnqx_s = st.sidebar.number_input(T['cnqx_s'], 0, abf_p.sweepCount-1, max(0, abf_p.sweepCount-5))
@@ -378,6 +392,18 @@ if f_base and f_post:
         tm_b, tm_p = df.Time_min[df.Phase == 'baseline'], df.Time_min[df.Phase == 'post']
         data = {'amp_b': df.Amp_raw[df.Phase == 'baseline'], 'amp_p': df.Amp_raw[df.Phase == 'post'],
                 'area_b': df.Charge_raw[df.Phase == 'baseline'], 'area_p': df.Charge_raw[df.Phase == 'post']}
+        _ref = df[df.Time_min.between(norm_start, norm_end)]
+        _cv = {name: 100 * _ref[f'{name}_raw'].std() / _ref[f'{name}_raw'].mean() for name in usable}
+        st.caption(tr("Variabilité de la baseline (CV entre sweeps de la référence) : ", "Baseline variability (CV across reference sweeps): ")
+                   + ", ".join(f"{name} {v:.0f} %" for name, v in _cv.items()))
+        _noisy = [name for name, v in _cv.items() if v > 30]
+        if _noisy:
+            st.warning(tr(f"Mesure(s) très variable(s) en baseline (CV > 30 %) : {', '.join(_noisy)}. Préférez une mesure plus stable pour conclure.",
+                          f"Highly variable measure(s) at baseline (CV > 30%): {', '.join(_noisy)}. Prefer a more stable measure to conclude."))
+        _sw = course.attrs.get('slope_window_s')
+        if _sw:
+            st.caption(tr(f"Fenêtre de pente (20–80 % de la réponse moyenne de baseline) : {_sw[0]*1000:.1f}–{_sw[1]*1000:.1f} ms, appliquée à chaque sweep.",
+                          f"Slope window (20–80% of the mean baseline response): {_sw[0]*1000:.1f}–{_sw[1]*1000:.1f} ms, applied to every sweep."))
         n_slope_nan = int(df.Slope_raw.isna().sum())
         if n_slope_nan:
             st.caption(tr(f"Pente non mesurable sur {n_slope_nan} sweep(s) (pas de phase montante franche) ; ils sont ignorés pour la pente.",

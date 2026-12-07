@@ -10,7 +10,7 @@ from ephys_analysis import read_abf
 from ephys_io import read_table, digest, bundle
 from ephys_plasticity import (analyze_fepsp_pair, normalize_columns, summarize_fepsp, population_time_course,
                               detect_test_pulse, measure_sweep, build_time_course, normalize_and_flag,
-                              cell_summary)
+                              cell_summary, detect_cnqx_washin, induction_from_timestamps)
 from ephys_ui import session_compute
 
 MEASURE_LABELS = {
@@ -167,6 +167,8 @@ def render_batch(kind, tr):
     p1, p2, p3 = st.columns(3)
     interval = p1.number_input(tr("Intervalle entre sweeps (s)", "Sweep interval (s)"), min_value=.1, value=10. if not is_wc else 10.)
     induction = p2.number_input(tr("Durée de l’induction (min)", "Induction duration (min)"), min_value=0., value=10. if not is_wc else 5.)
+    params_auto_induction = st.checkbox(tr("Durée d’induction lue dans les heures des fichiers (sinon valeur ci-dessus)",
+                                           "Induction duration read from the file times (otherwise the value above)"), True)
     bin_min = p3.number_input(tr("Bins (min)", "Bins (min)"), min_value=.1, value=1., step=.5)
     norm = _window_inputs(tr, ("Référence 100 % (min)", "100% reference (min)"), f"bp_{kind}_norm", -10., 0.)
     late = _window_inputs(tr, ("Fenêtre tardive (min)", "Late window (min)"), f"bp_{kind}_late", 30., 40.)
@@ -175,11 +177,13 @@ def render_batch(kind, tr):
                          tr("Vers le haut", "Upward")], horizontal=True).startswith(("Vers le bas", "Downward"))
     zero = _window_inputs(tr, ("Zéro (s)", "Zero (s)"), f"bp_{kind}_zero", .03 if not is_wc else .09, .1 if not is_wc else .099)
     peak = _window_inputs(tr, ("Pic (s)", "Peak (s)"), f"bp_{kind}_peak", .108 if not is_wc else .1, .14 if not is_wc else .13)
-    params = dict(kind=kind, interval_s=interval, induction_min=induction, bin_min=bin_min, normalization_min=norm,
+    params = dict(kind=kind, interval_s=interval, induction_min=induction, auto_induction=params_auto_induction, bin_min=bin_min, normalization_min=norm,
                   late_window_min=late, negative=negative, zero_s=zero, peak_s=peak)
     if not is_wc:
         params["cnqx_last_n"] = int(st.number_input(tr("Sweeps CNQX : les N derniers du fichier post", "CNQX sweeps: last N of the post file"),
                                                     min_value=1, value=5))
+        params["auto_washin"] = st.checkbox(tr("Exclure l’arrivée du CNQX (détection automatique, marge de 15 sweeps)",
+                                               "Exclude the CNQX wash-in (automatic detection, 15-sweep margin)"), True)
         params["fv_s"] = _window_inputs(tr, ("Volée de fibres (s)", "Fibre volley (s)"), "bp_fv", .101, .1035) \
             if st.checkbox(tr("Mesurer la volée de fibres", "Measure the fibre volley"), False) else None
     else:
@@ -211,14 +215,30 @@ def render_batch(kind, tr):
                 t, base, base_cmd = _sweeps(abf_b)
                 _, post, post_cmd = _sweeps(abf_p)
                 notes = []
+                pair_induction = induction
+                if params["auto_induction"]:
+                    found = induction_from_timestamps(abf_b, abf_p, interval)
+                    if found is None:
+                        notes.append(tr("heures des fichiers incohérentes : durée d’induction par défaut", "inconsistent file times: default induction duration"))
+                    else:
+                        pair_induction = found
                 if not is_wc:
                     n_cnqx = params["cnqx_last_n"]
                     if len(post) <= n_cnqx:
                         raise ValueError(tr("le fichier post ne contient pas de sweeps avant la référence CNQX",
                                             "the post file has no sweeps before the CNQX reference"))
+                    post_end = len(post) - n_cnqx
+                    if params["auto_washin"]:
+                        washin = detect_cnqx_washin(t, post, zero, peak, negative=negative, n_template=n_cnqx)
+                        if washin is None:
+                            notes.append(tr("arrivée du CNQX non détectée : tous les sweeps avant la référence sont gardés",
+                                            "CNQX wash-in not detected: every sweep before the reference is kept"))
+                        else:
+                            post_end = max(1, washin - 15)
                     course, _ = analyze_fepsp_pair(t, base, post, range(len(post) - n_cnqx, len(post)), zero_win=zero,
                                                    peak_win=peak, negative=negative, fv_win=params["fv_s"],
-                                                   sweep_interval_s=interval, induction_min=induction)
+                                                   sweep_interval_s=interval, induction_min=pair_induction,
+                                                   post_idx=range(0, post_end))
                     measures = [m for m in ("Amp", "Charge", "Slope", "FV") if f"{m}_raw" in course]
                     usable = []
                     for m in measures:
@@ -242,7 +262,7 @@ def render_batch(kind, tr):
                         return [dict(Sweep=k, **measure_sweep(t[:len(y)], y, c, zero_win=zero, peak_win=peak, inward=negative,
                                                               peak_avg_ms=params["peak_avg_ms"], ppr_win=params["ppr_s"],
                                                               test_pulse=tp)) for k, (y, c) in enumerate(zip(ys, cs))]
-                    course = build_time_course(rows(base, base_cmd), rows(post, post_cmd), interval, induction)
+                    course = build_time_course(rows(base, base_cmd), rows(post, post_cmd), interval, pair_induction)
                     course, refs = normalize_and_flag(course, norm, rs_tolerance_pct=params["rs_tolerance_pct"],
                                                       exclude_flagged=params["exclude_flagged"])
                     summary = cell_summary(course, norm, late, refs, rs_tolerance_pct=params["rs_tolerance_pct"])
@@ -250,7 +270,8 @@ def render_batch(kind, tr):
                         notes.append(tr("Rs instable", "unstable Rs"))
                 if summary["N_sweeps_late"] == 0:
                     notes.append(tr("aucun sweep dans la fenêtre tardive", "no sweep in the late window"))
-                summaries.append(dict(meta, Baseline_File=row.Baseline, Post_File=row.Post, **summary))
+                summaries.append(dict(meta, Baseline_File=row.Baseline, Post_File=row.Post, Induction_min=round(pair_induction, 2),
+                                      **({"Post_sweeps_used": int(course.Phase.eq("post").sum())} if not is_wc else {}), **summary))
                 courses.append(course.assign(**meta, Source_File=row.Baseline))
                 log.append(dict(Baseline=row.Baseline, Post=row.Post, status="ok" if not notes else "warning",
                                 message="; ".join(notes)))

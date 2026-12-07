@@ -34,7 +34,7 @@ GUIDES = {
             [
                 "Chargez les deux fichiers ABF correspondants. Les acquisitions doivent avoir la même fréquence d’échantillonnage et la même longueur de sweep pour la soustraction CNQX.",
                 "Vérifiez l’identifiant de l’animal, l’intervalle des sweeps, la durée d’induction et la fenêtre de référence utilisée pour définir 100 %.",
-                "Sélectionnez les sweeps baseline, post-induction et CNQX. Réglez ensuite le zoom, la polarité et les fenêtres de mesure du niveau de base et du pic fEPSP ; la fenêtre du pic doit commencer après la volée de fibres. Cochez la volée de fibres pour suivre la stabilité de la stimulation.",
+                "Sélectionnez les sweeps baseline, post-induction et CNQX ; la fin des sweeps post est proposée automatiquement avant l’arrivée du CNQX, à vérifier sur la dynamique brute. Réglez ensuite le zoom, la polarité et les fenêtres de mesure du niveau de base et du pic fEPSP ; la fenêtre du pic doit commencer après la volée de fibres. Cochez la volée de fibres pour suivre la stabilité de la stimulation.",
                 "Dans l’onglet d’inspection, vérifiez visuellement les traces et les fenêtres. Revenez aux réglages si le pic ou la ligne de base sont mal définis.",
                 "Lancez l’extraction, examinez les mesures brutes et normalisées (la charge est la mesure principale ; l’amplitude et la pente 20–80 % sont fournies à côté), puis exportez le tableau CSV et les figures.",
             ],
@@ -45,7 +45,7 @@ GUIDES = {
             [
                 "Upload the matching ABF files. Sampling rate and sweep length must match for CNQX subtraction.",
                 "Check the animal identifier, sweep interval, induction duration, and reference window used to define 100%.",
-                "Select baseline, post-induction, and CNQX sweeps. Then set the zoom, the polarity, and the measurement windows for baseline and the fEPSP peak; the peak window must start after the fibre volley. Tick the fibre volley to monitor stimulus stability.",
+                "Select baseline, post-induction, and CNQX sweeps; the end of the post sweeps is proposed automatically before the CNQX wash-in, to be checked on the raw dynamics. Then set the zoom, the polarity, and the measurement windows for baseline and the fEPSP peak; the peak window must start after the fibre volley. Tick the fibre volley to monitor stimulus stability.",
                 "Inspect the traces and windows in the inspection tab. Adjust the settings if the peak or baseline is misplaced.",
                 "Run extraction, review raw and normalized measurements (charge is the main measure; amplitude and the 20–80% slope are given alongside), then export the CSV table and figures.",
             ],

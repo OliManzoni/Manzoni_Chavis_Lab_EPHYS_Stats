@@ -67,3 +67,35 @@ def test_full_fepsp_experiment_with_cnqx_subtraction():
     assert late.FV_norm.mean() == pytest.approx(100, rel=.05)
     bins = bin_columns(out, 1., ['Amp', 'Slope'])
     assert {'Slope_m', 'Slope_sem', 'N_sweeps'} <= set(bins.columns)
+
+
+def test_fixed_slope_window_from_mean_baseline():
+    base = [field(amp=1., noise=.05, seed=k)[1] for k in range(30)]
+    post = [field(amp=.6, noise=.05, seed=100 + k)[1] for k in range(30)] + [field(amp=0., noise=.05, seed=300 + k)[1] for k in range(5)]
+    t = np.arange(len(base[0])) / RATE
+    course, _ = analyze_fepsp_pair(t, base, post, range(30, 35), zero_win=(.05, .095), peak_win=(.1025, .13))
+    lo, hi = course.attrs['slope_window_s']
+    assert lo == pytest.approx(.1034, abs=3e-4) and hi == pytest.approx(.1046, abs=3e-4)  # 20–80 % of a 2 ms ramp from 103 ms
+    b, p = course[course.Phase == 'baseline'].Slope_raw, course[course.Phase == 'post'].Slope_raw
+    assert b.mean() == pytest.approx(.5, rel=.05) and p.mean() / b.mean() == pytest.approx(.6, rel=.08)
+
+
+def test_cnqx_washin_detection():
+    from ephys_plasticity import detect_cnqx_washin
+    amps = [1.2] * 60 + list(np.linspace(1.2, 0, 10)) + [0.] * 20
+    post = [field(amp=a, noise=.01, seed=k)[1] for k, a in enumerate(amps)]
+    t = np.arange(len(post[0])) / RATE
+    onset = detect_cnqx_washin(t, post, (.05, .095), (.1025, .13))
+    assert 63 <= onset <= 67
+    assert detect_cnqx_washin(t, post[:60], (.05, .095), (.1025, .13)) is None
+
+
+def test_induction_from_file_times():
+    import datetime as dt
+    from types import SimpleNamespace
+    from ephys_plasticity import induction_from_timestamps
+    start = dt.datetime(2023, 10, 3, 15, 37, 22)
+    base = SimpleNamespace(abfDateTime=start, sweepIntervalSec=10., sweepCount=137)
+    post = SimpleNamespace(abfDateTime=start + dt.timedelta(seconds=136 * 10 + 600 + 10))
+    assert induction_from_timestamps(base, post, 10.) == pytest.approx(10.)
+    assert induction_from_timestamps(base, SimpleNamespace(abfDateTime=start), 10.) is None

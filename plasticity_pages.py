@@ -62,7 +62,8 @@ def render_population(tr):
     data = data.drop(columns=["Condition", "Animal_ID"]).merge(ids, on=["Source_File", "Cell_ID"], validate="many_to_one")
     measures = [m for m in MEASURE_LABELS if f"{m}_norm" in data]
     c1, c2, c3 = st.columns(3)
-    measure = c1.selectbox(tr("Mesure", "Measure"), measures,
+    default = measures.index("Charge") if "Slope" in measures and "Charge" in measures else 0  # fEPSP files: charge first
+    measure = c1.selectbox(tr("Mesure", "Measure"), measures, index=default,
                            format_func=lambda m: tr(*MEASURE_LABELS[m]))
     unit = c2.radio(tr("Unité indépendante", "Independent unit"), ["Animal_ID", "Cell_ID"], horizontal=True)
     bin_min = c3.number_input(tr("Bins (min)", "Bins (min)"), min_value=.1, value=2., step=.5)
@@ -269,7 +270,7 @@ def render_batch(kind, tr):
         st.error(tr("Aucune paire analysée avec succès.", "No pair was analyzed successfully.")); st.stop()
     st.subheader(tr("Résumé par cellule (pour la page Statistiques)", "Per-cell summary (for the Statistics page)"))
     st.dataframe(summary, width="stretch")
-    main = "Slope" if (not is_wc and "Slope_norm" in sweeps) else "Amp"
+    main = "Amp" if is_wc else "Charge"  # fEPSP: charge is the main measure
     units, pop = population_time_course(sweeps, main, bin_min, "Cell_ID")
     fig, ax = plt.subplots(figsize=(11, 4.5))
     colors = plt.get_cmap("tab10")

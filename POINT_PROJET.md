@@ -23,7 +23,7 @@ Les calculs sont séparés de l’interface : `ephys_analysis.py` (excitabilité
 ## Changements de cette version
 
 **Deuxième série (7 décembre)**
-- fEPSP : pente initiale 20–80 % (régression sur la phase montante, en remontant depuis le pic), polarité au choix, volée de fibres en option mesurée sur la trace brute, zoom vertical adapté à l’amplitude du signal, messages bilingues. Le calcul est désormais dans `ephys_plasticity.py` et partagé avec le traitement par lots.
+- fEPSP : ajout de la pente initiale 20–80 % (régression sur la phase montante, en remontant depuis le pic) ; la charge reste la mesure principale, affichée en premier ; polarité au choix, volée de fibres en option mesurée sur la trace brute, zoom vertical adapté à l’amplitude du signal, messages bilingues. Le calcul est désormais dans `ephys_plasticity.py` et partagé avec le traitement par lots.
 - Événements spontanés : analyse de tous les sweeps (concaténés, marges de 20 ms aux jonctions), dans les pages et en lot ; option « Premier seulement ».
 - Courbes de population pour les cinétiques de plasticité (moyenne par cellule puis par animal).
 - Traitement par lots des paires baseline/post, fEPSP et cellule entière.

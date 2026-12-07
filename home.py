@@ -12,7 +12,7 @@ if english:
     )
     st.subheader("Choose an analysis")
     st.markdown(
-        "- **Synaptic plasticity (LTP/LTD):** fEPSP 20–80% slope, amplitude and fibre volley, time normalization, and sweep-level exports.\n"
+        "- **Synaptic plasticity (LTP/LTD):** fEPSP charge, amplitude, 20–80% slope and fibre volley, time normalization, and sweep-level exports.\n"
         "- **Whole-cell EPSC plasticity:** evoked EPSC amplitude, charge and PPR in voltage clamp, with access-resistance and holding-current monitoring.\n"
         "- **Action potentials and excitability:** intrinsic properties, f-I and I-V curves.\n"
         "- **Spontaneous AMPA / GABA events:** event detection and export.\n"
@@ -31,7 +31,7 @@ else:
     )
     st.subheader("Choisir une analyse")
     st.markdown(
-        "- **Plasticité synaptique (LTP/LTD)** : pente fEPSP 20–80 %, amplitude et volée de fibres, normalisation temporelle et export par sweep.\n"
+        "- **Plasticité synaptique (LTP/LTD)** : charge, amplitude, pente 20–80 % et volée de fibres du fEPSP, normalisation temporelle et export par sweep.\n"
         "- **Plasticité des EPSC en cellule entière** : amplitude, charge et PPR des EPSC évoqués en voltage-clamp, avec suivi de la résistance d’accès et du courant de maintien.\n"
         "- **Potentiels d’action et excitabilité** : propriétés intrinsèques, courbes f-I et I-V.\n"
         "- **Événements spontanés AMPA / GABA** : détection et export des événements.\n"

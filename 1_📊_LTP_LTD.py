@@ -98,7 +98,7 @@ In synaptic plasticity research (LTP/LTD), the precision of "Time 0" and the sta
 ### 📖 User Manual (Workflow)
 **1. Data Loading:** Import your Baseline and Post-Induction traces.
 **2. Protocol Definition:** Specify the onset of induction (t=0) and the normalization window (reference period for 100%).
-**3. Biophysical Analysis:** After subtraction of the mean CNQX trace, the algorithm extracts for every sweep the initial slope (least-squares regression between 20 and 80% of the peak, on the rising phase immediately preceding it), the peak amplitude and the area. All values are positive whatever the chosen polarity. The fibre volley can be measured on the raw trace (the CNQX subtraction removes it) to check stimulus stability. The slope is the reference measure: amplitude can be contaminated by a population spike.
+**3. Biophysical Analysis:** After subtraction of the mean CNQX trace, the algorithm extracts for every sweep the initial slope (least-squares regression between 20 and 80% of the peak, on the rising phase immediately preceding it), the peak amplitude and the area. All values are positive whatever the chosen polarity. The fibre volley can be measured on the raw trace (the CNQX subtraction removes it) to check stimulus stability. The charge (area) is the main measure, shown first; amplitude and slope are given alongside.
 **4. Normalization and Binning:** Raw data are normalized relative to the baseline mean.
 Data points are subsequently grouped into temporal bins (typically 1-minute averages) to suppress stochastic noise and facilitate population-level visualization.
 
@@ -176,7 +176,7 @@ En recherche sur la plasticité synaptique (LTP/LTD), la précision du "Temps 0"
 ### 📖 Manuel de l'Utilisateur (Workflow)
 **1. Chargement des données :** Importez votre trace de contrôle (Baseline) et votre trace post-induction.
 **2. Définition du Protocole :** Indiquez à quelle minute l'induction a commencé (t=0) et sélectionnez la plage de temps qui servira de référence 100%.
-**3. Analyse Biophysique :** Après soustraction de la trace CNQX moyenne, l'algorithme extrait pour chaque sweep la pente initiale (régression entre 20 et 80 % du pic, sur la phase montante qui le précède immédiatement), l'amplitude au pic et l'aire. Toutes les valeurs sont positives, quelle que soit la polarité choisie. La volée de fibres peut être mesurée sur la trace brute (la soustraction CNQX la supprime) pour vérifier la stabilité de la stimulation. La pente est la mesure de référence : l'amplitude peut être contaminée par un spike de population.
+**3. Analyse Biophysique :** Après soustraction de la trace CNQX moyenne, l'algorithme extrait pour chaque sweep la pente initiale (régression entre 20 et 80 % du pic, sur la phase montante qui le précède immédiatement), l'amplitude au pic et l'aire. Toutes les valeurs sont positives, quelle que soit la polarité choisie. La volée de fibres peut être mesurée sur la trace brute (la soustraction CNQX la supprime) pour vérifier la stabilité de la stimulation. La charge (aire) est la mesure principale, affichée en premier ; l'amplitude et la pente sont fournies à côté.
 **4. Normalisation et Binning :** Les données brutes sont normalisées par rapport à la moyenne de la baseline.
 Les points sont ensuite regroupés par bins temporels pour lisser le bruit stochastique et faciliter la visualisation.
 
@@ -410,7 +410,7 @@ if f_base and f_post:
             has_slope = 'Slope' in usable
             fig_n, axes_n = plt.subplots(2 + has_slope, 1, figsize=(12, 5 * (2 + has_slope)), sharex=True)
             if has_slope:
-                ax_s = axes_n[0]
+                ax_s = axes_n[2]
                 err_s = df_bin['Slope_sem'] if error_type.startswith('SEM') else df_bin['Slope_sd']
                 ax_s.scatter(df['Time_min'], df['Slope_norm'], color='#d8c6ea', s=8, alpha=0.4)
                 ax_s.errorbar(df_bin['Time_avg'], df_bin['Slope_m'], yerr=err_s, fmt='D', color='#5b2a86', capsize=3)
@@ -418,19 +418,19 @@ if f_base and f_post:
                 ax_s.axvspan(0, duree_induction, color='gray', alpha=0.15)
                 ax_s.axhline(100, color='red', ls='--', lw=1)
                 ax_s.set_ylabel(tr('Pente 20–80 % (% baseline)', '20–80% slope (% baseline)'))
-            ax_n1, ax_n2 = axes_n[-2], axes_n[-1]
+            ax_n2, ax_n1 = axes_n[0], axes_n[1]  # charge (main measure) on top, then amplitude, then slope
             ax_n1.scatter(df['Time_min'], df['Amp_norm'], color='lightgray', s=8, alpha=0.3)
-            ax_n1.errorbar(df_bin['Time_avg'], df_bin['Amp_m'], yerr=err_amp, fmt='o', color='black', capsize=3, label=f"{T['mean_label']} ({error_type})")
-            ax_n1.axvspan(norm_start, norm_end, color='#1f77b4', alpha=0.1, label=T['norm_period_label'])
-            ax_n1.axvspan(0, duree_induction, color='gray', alpha=0.15, label=T['induction'])
+            ax_n1.errorbar(df_bin['Time_avg'], df_bin['Amp_m'], yerr=err_amp, fmt='o', color='black', capsize=3)
+            ax_n1.axvspan(norm_start, norm_end, color='#1f77b4', alpha=0.1)
+            ax_n1.axvspan(0, duree_induction, color='gray', alpha=0.15)
             ax_n1.axhline(100, color='red', ls='--', lw=1)
-            ax_n1.set_ylabel(T['amp_pct']); ax_n1.legend()
+            ax_n1.set_ylabel(T['amp_pct'])
             ax_n2.scatter(df['Time_min'], df['Charge_norm'], color='lightblue', s=8, alpha=0.3)
-            ax_n2.errorbar(df_bin['Time_avg'], df_bin['Ch_m'], yerr=err_ch, fmt='s', color='blue', capsize=3)
-            ax_n2.axvspan(norm_start, norm_end, color='#1f77b4', alpha=0.1)
-            ax_n2.axvspan(0, duree_induction, color='gray', alpha=0.15)
+            ax_n2.errorbar(df_bin['Time_avg'], df_bin['Ch_m'], yerr=err_ch, fmt='s', color='blue', capsize=3, label=f"{T['mean_label']} ({error_type})")
+            ax_n2.axvspan(norm_start, norm_end, color='#1f77b4', alpha=0.1, label=T['norm_period_label'])
+            ax_n2.axvspan(0, duree_induction, color='gray', alpha=0.15, label=T['induction'])
             ax_n2.axhline(100, color='red', ls='--', lw=1)
-            ax_n2.set_ylabel(T['charge_pct']); ax_n2.set_xlabel(T['time_min'])
+            ax_n2.set_ylabel(T['charge_pct']); ax_n2.legend(); axes_n[-1].set_xlabel(T['time_min'])
             show_figure(fig_n, key="plasticity_3")
             
             st.markdown(f"### {T['export_header']}")

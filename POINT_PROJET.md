@@ -1,6 +1,6 @@
 # Point du projet — suite d’électrophysiologie
 
-Mis à jour le 7 décembre 2026. Dernière version archivée : 2.0.0 ([DOI 10.5281/zenodo.23559027](https://doi.org/10.5281/zenodo.23559027)). Les changements décrits plus bas seront archivés dans la prochaine version.
+Mis à jour le 7 décembre 2026. Dernière version archivée : 2.1.0, publiée le 7 décembre 2026 ([DOI 10.5281/zenodo.24930271](https://doi.org/10.5281/zenodo.24930271)) ; elle contient tous les changements décrits plus bas. Version précédente : 2.0.0 ([DOI 10.5281/zenodo.23559027](https://doi.org/10.5281/zenodo.23559027)).
 
 ## Objectif
 
@@ -87,4 +87,5 @@ Ces contrôles reposent sur des données simulées et ne remplacent pas une vér
 
 ## Prochaines étapes possibles
 
-- Vérification sur des enregistrements réels du laboratoire : page cellule entière, et comparaison de la pente fEPSP avec une mesure manuelle (Clampfit) sur quelques cellules ; puis publication d’une version 2.1.0 sur Zenodo.
+- Vérification de la page cellule entière sur un enregistrement réel, et comparaison des mesures avec une mesure manuelle (Clampfit) sur quelques cellules.
+- Prise en charge des enregistrements de plasticité contenus dans un seul fichier.

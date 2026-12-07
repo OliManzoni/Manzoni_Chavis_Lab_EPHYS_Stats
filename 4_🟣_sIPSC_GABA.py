@@ -101,6 +101,24 @@ T = {
 }[lang]
 
 st.title(T["title"])
+with st.expander("📖 Méthode de détection" if lang == "Français" else "📖 Detection method"):
+    st.markdown(
+        "Le signal filtré est comparé à des gabarits d’IPSC (corrélation) ; le score obtenu est converti en z-score "
+        "(robuste, médiane/MAD, par défaut) et chaque dépassement du seuil marque le **début** d’un événement. Le pic est "
+        "ensuite cherché dans les 10 ms suivantes, et l’amplitude, le temps de montée 10–90 % et la charge sont mesurés "
+        "autour de ce pic. Les filtres d’amplitude, de montée et de durée équivalente (charge / amplitude) écartent les "
+        "événements atypiques.\n\n**Versions antérieures à 2.1.0** : le score de corrélation n’était pas recalé et les "
+        "événements étaient lus environ 15 ms après leur pic, sur la décroissance ; les anciens réglages par défaut "
+        "(z-score classique, filtres de 1,5 et 4 ms en mode entrant) rejetaient aussi la plupart des IPSC. Les analyses "
+        "GABA faites avant cette version sont à refaire."
+        if lang == "Français" else
+        "The filtered signal is compared with IPSC templates (correlation); the score is converted to a z-score "
+        "(robust, median/MAD, by default) and each threshold crossing marks the **onset** of an event. The peak is then "
+        "searched within the next 10 ms, and amplitude, 10–90% rise time and charge are measured around that peak. "
+        "Amplitude, rise-time and equivalent-duration (charge / amplitude) filters discard atypical events.\n\n"
+        "**Versions before 2.1.0**: the correlation score was not realigned and events were read about 15 ms after "
+        "their peak, on the decay; the former defaults (classic z-score, 1.5 and 4 ms filters in inward mode) also "
+        "rejected most IPSCs. GABA analyses made before this version should be redone.")
 st.divider()
 
 file = st.file_uploader("Charger .abf", type=["abf"])

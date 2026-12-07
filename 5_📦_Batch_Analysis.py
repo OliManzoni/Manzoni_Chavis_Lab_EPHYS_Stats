@@ -3,7 +3,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
-from ephys_analysis import read_abf, analyze_spikes, analyze_epsc, analyze_ipsc, detect_step_window
+from ephys_analysis import read_abf, analyze_spikes, analyze_spontaneous, detect_step_window
 from ephys_io import digest, bundle
 from ephys_ui import session_compute
 from ephys_tutorials import render_beginner_guide
@@ -19,9 +19,15 @@ analysis_labels = {
     tr("Potentiels d’action", "Action potentials"): "spikes",
     "sEPSC AMPA": "ampa",
     "sIPSC GABA": "gaba",
+    tr("Plasticité fEPSP (paires baseline/post)", "fEPSP plasticity (baseline/post pairs)"): "fepsp",
+    tr("Plasticité EPSC en cellule entière (paires)", "Whole-cell EPSC plasticity (pairs)"): "wc",
 }
 analysis_label = st.selectbox(tr("Type d’analyse", "Analysis type"), list(analysis_labels))
 analysis = analysis_labels[analysis_label]
+if analysis in ("fepsp", "wc"):
+    from plasticity_pages import render_batch
+    render_batch(analysis, tr)
+    st.stop()
 files = st.file_uploader(tr("Fichiers ABF", "ABF files"), type=["abf"], accept_multiple_files=True)
 if not files:
     st.info(tr("Chargez un ou plusieurs fichiers ABF.", "Upload one or more ABF files."))
@@ -35,6 +41,7 @@ metadata = st.data_editor(
     disabled=["File"], hide_index=True, key="batch_metadata",
 )
 params = {}
+all_sweeps = None
 if analysis == "spikes":
     params["spike_threshold"] = st.number_input(tr("Seuil de détection (mV)", "Detection threshold (mV)"), value=0.)
     params["dvdt_threshold"] = st.number_input(tr("Seuil dV/dt (mV/ms)", "dV/dt threshold (mV/ms)"), value=15.)
@@ -60,6 +67,9 @@ else:
     params["amp_limit"] = st.number_input(tr("Amplitude minimale (pA)", "Minimum amplitude (pA)"), min_value=0., value=10. if analysis == "ampa" else (5. if outward else 7.))
     params["use_rise_filter"] = st.checkbox(tr("Filtrer le temps de montée", "Filter rise time"), True)
     params["rise_limit"] = st.number_input(tr("Temps de montée maximal (ms)", "Maximum rise time (ms)"), min_value=.01, value=4. if analysis == "ampa" else (5. if outward else 1.5))
+    all_sweeps = st.checkbox(tr("Analyser tous les sweeps de chaque fichier", "Analyze every sweep of each file"), True,
+                             help=tr("Sweeps mis bout à bout ; événements à moins de 20 ms d’une jonction écartés.",
+                                     "Sweeps joined end to end; events within 20 ms of a junction discarded."))
     if analysis == "ampa":
         params["second_pass_factor"] = st.number_input(tr("Facteur d’amplitude de la 2e passe", "Second-pass amplitude factor"), min_value=.1, max_value=2., value=.75, step=.05,
                                                        help=tr("Seuil d’amplitude de la 2e passe = facteur × amplitude minimale.", "Second-pass amplitude limit = factor × minimum amplitude."))
@@ -70,12 +80,13 @@ else:
         params["use_decay_filter"] = st.checkbox(tr("Filtrer la durée équivalente charge/amplitude", "Filter charge/amplitude equivalent duration"), True)
         params["decay_limit"] = st.number_input(tr("Durée équivalente maximale (ms)", "Maximum equivalent duration (ms)"), min_value=.01, value=50. if outward else 4.)
     st.caption(tr(
-        "Comme les pages individuelles, l’analyse spontanée utilise le premier sweep et le premier canal. Les résultats comprennent un résumé par cellule et les événements retenus.",
-        "As on the individual pages, spontaneous-event analysis uses the first sweep and first channel. Results include a per-cell summary and retained events.",
+        "Comme les pages individuelles, l’analyse spontanée utilise le premier canal et, par défaut, tous les sweeps. Les résultats comprennent un résumé par cellule et les événements retenus.",
+        "As on the individual pages, spontaneous-event analysis uses the first channel and, by default, every sweep. Results include a per-cell summary and retained events.",
     ))
 
 identities = [dict(name=f.name, sha256=digest(f.getvalue())) for f in files]
-settings = dict(analysis=analysis, parameters=params, metadata=metadata.to_dict("records"), sources=identities)
+settings = dict(analysis=analysis, parameters=params, metadata=metadata.to_dict("records"), sources=identities,
+                all_sweeps=all_sweeps if analysis != "spikes" else None)
 signature = str(settings)
 if st.button(tr("Analyser le lot", "Analyze batch"), type="primary"):
     summaries, details, log = [], {}, []
@@ -112,20 +123,20 @@ if st.button(tr("Analyser le lot", "Analyze batch"), type="primary"):
                     raise ValueError(tr("Cette analyse attend un courant en pA.", "This analysis expects current in pA."))
                 applied = dict(params, cutoff=min(params["cutoff"], max(1, int(.95*abf.dataRate/2))))
                 if analysis == "ampa":
-                    r = analyze_epsc(abf, **applied)
+                    r = analyze_spontaneous('ampa', abf, sweeps='all' if all_sweeps else [0], **applied)
                     if not r["has_waveforms"]:
                         raise ValueError(tr("Trop peu d’événements pour construire le gabarit AMPA ; aucune fréquence n’est estimée.", "Too few events to build an AMPA template; event frequency was not estimated."))
                     events, amp, charge = r["valid_ev_iter"], "amp_scaled", "charge_scaled"
                 else:
-                    r = analyze_ipsc(abf, **applied)
+                    r = analyze_spontaneous('gaba', abf, sweeps='all' if all_sweeps else [0], **applied)
                     events, amp, charge = r["valid_ev"], "amp", "area"
                 d = pd.DataFrame(events)
-                duration = len(r["times"])/r["fs"]
+                duration = r["duration_s"]
                 summaries.append(dict(meta, N_Events=len(d), Frequency_Hz=len(d)/duration,
                                       Mean_Amplitude_pA=d[amp].mean() if len(d) else np.nan,
                                       Mean_Charge_fC=d[charge].mean() if len(d) else np.nan,
                                       Mean_Rise_ms=d["rise"].mean() if len(d) else np.nan,
-                                      Applied_Cutoff_Hz=applied["cutoff"], Duration_s=duration))
+                                      Applied_Cutoff_Hz=applied["cutoff"], Duration_s=duration, N_Sweeps=len(r["sweeps"])))
                 details[f"file_{i+1}_Events"] = d.assign(**meta)
             log.append(dict(File=f.name, status="ok", message=note if analysis == "spikes" else ""))
         except Exception as exc:
@@ -140,12 +151,12 @@ if not saved or saved[0] != signature:
     st.stop()
 _, summary, details, log = saved
 st.subheader(tr("Journal de traitement", "Processing log"))
-st.dataframe(log, use_container_width=True)
+st.dataframe(log, width="stretch")
 if summary.empty:
     st.error(tr("Aucun enregistrement analysé avec succès.", "No recordings were analyzed successfully."))
     st.stop()
 st.subheader(tr("Résumé des enregistrements", "Recording summary"))
-st.dataframe(summary, use_container_width=True)
+st.dataframe(summary, width="stretch")
 figures = {}
 metric = "Rin_MOhms" if analysis == "spikes" else "Frequency_Hz"
 fig, ax = plt.subplots(figsize=(max(6, min(14, len(summary)*.5)), 4))

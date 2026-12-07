@@ -1,6 +1,6 @@
 from ephys_ui import recording_metadata, export_parameters
 from ephys_ui import show_figure, logo_path as get_logo_path
-from ephys_analysis import read_abf, analyze_ipsc
+from ephys_analysis import read_abf, analyze_ipsc, analyze_spontaneous
 from ephys_io import digest
 from ephys_ui import session_compute
 import streamlit as st
@@ -116,7 +116,7 @@ if file:
         st.session_state.gaba_fs_nyquist = abf.dataRate / 2
         st.session_state.gaba_x_start = 0.0
         st.session_state.gaba_x_end = min(2.0, abf.sweepX[-1])
-st.caption('Analyse du premier sweep et du premier canal. Les exports des traces suivent la fenêtre de zoom affichée.')
+st.caption('Premier canal ; tous les sweeps sont analysés par défaut (réglable dans le menu latéral). Les exports des traces suivent la fenêtre de zoom affichée.' if lang == 'Français' else 'First channel; all sweeps are analyzed by default (adjustable in the sidebar). Trace exports follow the displayed zoom window.')
 
 # --- SIDEBAR ---
 st.sidebar.header(T["sb_preproc"])
@@ -159,8 +159,8 @@ auto_z = st.sidebar.checkbox(T["auto_z"], value=True)
 # Navigation Temporelle (Boutons + Inputs)
 st.sidebar.markdown("**Navigation Temporelle X (s)**")
 col_b1, col_b2 = st.sidebar.columns(2)
-col_b1.button(T["btn_left"], on_click=scroll_left, use_container_width=True)
-col_b2.button(T["btn_right"], on_click=scroll_right, use_container_width=True)
+col_b1.button(T["btn_left"], on_click=scroll_left, width="stretch")
+col_b2.button(T["btn_right"], on_click=scroll_right, width="stretch")
 
 col_x1, col_x2 = st.sidebar.columns(2)
 col_x1.number_input(T["gaba_x_start"], step=0.1, key="gaba_x_start")
@@ -184,7 +184,19 @@ if file:
         st.session_state.gaba_fs_nyquist = abf.dataRate / 2
         params = (identity, baseline_mode == T['dyn_detrend'], use_bessel, cutoff, is_outward, threshold,
                   use_amp_filter, amp_limit, use_decay_filter, decay_limit, use_rise_filter, rise_limit, robust_z)
-        res = session_compute('ipsc_results', params, lambda: analyze_ipsc(abf, *params[1:]))
+        all_sweeps = False
+        if abf.sweepCount > 1:
+            _fr = lang == "Français"
+            all_sweeps = st.sidebar.radio(
+                "Sweeps analysés" if _fr else "Analyzed sweeps",
+                [("Tous" if _fr else "All") + f" ({abf.sweepCount})", "Premier seulement" if _fr else "First only"],
+                help=("Les sweeps sont mis bout à bout, chacun centré sur sa médiane ; les événements à moins de 20 ms d’une jonction "
+                      "sont écartés et la durée utilisée pour la fréquence exclut ces marges." if _fr else
+                      "Sweeps are joined end to end, each centred on its median; events within 20 ms of a junction are discarded "
+                      "and the duration used for frequency excludes these margins.")).startswith(("Tous", "All"))
+        params = params + (all_sweeps,)
+        res = session_compute('ipsc_results', params, lambda: analyze_spontaneous('gaba', abf, *params[1:-1],
+                                                                                 sweeps='all' if all_sweeps else [0]))
         fs, times, dt = res['fs'], res['times'], res['dt']
         f_data, corr_z, valid_ev = res['f_data'], res['corr_z'], res['valid_ev']
         # --- PLOTTING ---
@@ -220,14 +232,14 @@ if file:
             st.info('Aucun événement retenu avec ces paramètres.')
             empty_summary = pd.DataFrame([dict(metadata, Frequency_Hz=0., N_Events=0, Mean_Amplitude_pA=np.nan, Mean_Charge_fC=np.nan, Mean_Rise_ms=np.nan)])
             st.download_button('Exporter le résumé par cellule', empty_summary.to_csv(index=False), file.name+'_Summary.csv')
-            export_parameters(dict(metadata=metadata, sha256=identity, parameters=params, sweep=0), key='gaba')
+            export_parameters(dict(metadata=metadata, sha256=identity, parameters=params, sweeps=res['sweeps']), key='gaba')
         if valid_ev:
             df = pd.DataFrame(valid_ev)
             st.divider()
             
-            duration_s = len(times) / fs
+            duration_s = res['duration_s']
             freq_hz = len(df) / duration_s if duration_s > 0 else np.nan
-            export_parameters(dict(metadata=metadata, sha256=identity, parameters=params, sweep=0, duration_s=duration_s), key='gaba')
+            export_parameters(dict(metadata=metadata, sha256=identity, parameters=params, sweeps=res['sweeps'], duration_s=duration_s), key='gaba')
             summary = pd.DataFrame([dict(metadata, Frequency_Hz=freq_hz, N_Events=len(df), Mean_Amplitude_pA=df.amp.mean(), Mean_Charge_fC=df.area.mean(), Mean_Rise_ms=df.rise.mean())])
             st.download_button('Exporter le résumé par cellule', summary.to_csv(index=False), file.name+'_Summary.csv')
             st.subheader(f"Total Events: {len(valid_ev)} | Freq: {freq_hz:.2f} Hz")

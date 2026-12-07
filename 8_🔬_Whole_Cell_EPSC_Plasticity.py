@@ -264,7 +264,7 @@ with tabs[2]:
                   "group comparisons belong on the Statistics page, with one row per cell."))
 
 with tabs[3]:
-    st.dataframe(summary_df, use_container_width=True)
+    st.dataframe(summary_df, width="stretch")
     stem = st.text_input(tr("Nom de base des fichiers", "File name stem"), value=f"{metadata['Cell_ID']}_WC_LTP")
     st.download_button(tr("Résumé de la cellule (CSV, pour la page Statistiques)", "Cell summary (CSV, for the Statistics page)"),
                        summary_df.to_csv(index=False), f"{stem}_Summary.csv")

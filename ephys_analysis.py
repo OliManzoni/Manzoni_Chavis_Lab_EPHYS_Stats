@@ -431,3 +431,66 @@ def analyze_epsc(abf, dynamic, use_bessel, cutoff, threshold, use_amp_filter, am
 
 # Backward-compatible name: the IPSC and EPSC detectors share one 10–90 % rise-time definition.
 calculate_rise_time_expert = calculate_epsc_rise_time
+
+
+class _ConcatenatedRecording:
+    """Single-sweep view of several sweeps, each centred on its own median."""
+
+    def __init__(self, abf, sweeps):
+        pieces = []
+        for sweep in sweeps:
+            abf.setSweep(sweep)
+            y = np.asarray(abf.sweepY, dtype=float)
+            pieces.append(y - np.median(y))
+        lengths = [len(p) for p in pieces]
+        self.dataRate = abf.dataRate
+        self.sweepUnitsY = getattr(abf, 'sweepUnitsY', 'pA')
+        self.sweepY = np.concatenate(pieces)
+        self.sweepX = np.arange(self.sweepY.size) / self.dataRate
+        self.junctions = np.cumsum(lengths)[:-1]
+        abf.setSweep(0)
+
+    def setSweep(self, sweep, channel=0):
+        pass
+
+
+def analyze_spontaneous(kind, abf, *args, sweeps='all', guard_ms=20.0, **kwargs):
+    """Run the AMPA (``kind='ampa'``) or GABA (``'gaba'``) detector on several sweeps.
+
+    Sweeps are centred on their own median and joined end to end. Events whose peak lies
+    within ``guard_ms`` of a junction are discarded, the inter-event interval of the first
+    event after a junction is set to NaN (the real gap between sweeps is unknown), and the
+    returned ``duration_s`` excludes the guard intervals. With a single sweep the result is
+    identical to calling the detector directly.
+    """
+    sweep_list = list(range(abf.sweepCount)) if sweeps == 'all' else list(sweeps)
+    if not sweep_list:
+        raise ValueError('Aucun sweep sélectionné.')
+    source = abf if sweep_list == [0] else _ConcatenatedRecording(abf, sweep_list)
+    detector = analyze_epsc if kind == 'ampa' else analyze_ipsc
+    result = detector(source, *args, **kwargs)
+    fs = result['fs'] if 'fs' in result else abf.dataRate
+    junctions = getattr(source, 'junctions', np.array([], dtype=int))
+    guard = int(round(guard_ms / 1000.0 * fs))
+    n_points = len(result['times'])
+    def keep(events):
+        out = []
+        for ev in events:
+            if junctions.size and np.min(np.abs(junctions - ev['idx'])) <= guard:
+                continue
+            ev = dict(ev)
+            if out and junctions.size and np.any((junctions > out[-1]['idx']) & (junctions <= ev['idx'])):
+                ev['iei'] = np.nan
+            elif out:
+                ev['iei'] = (ev['time'] - out[-1]['time']) * 1000
+            else:
+                ev['iei'] = np.nan
+            out.append(ev)
+        return out
+    for key in ('valid_ev', 'valid_ev_base', 'valid_ev_iter'):
+        if key in result and junctions.size:
+            result[key] = keep(result[key])
+    excluded = min(n_points, 2 * guard * junctions.size)
+    result.update(sweeps=sweep_list, junctions_s=(junctions / fs).tolist(),
+                  duration_s=(n_points - excluded) / fs)
+    return result

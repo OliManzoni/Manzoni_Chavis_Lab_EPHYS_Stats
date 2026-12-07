@@ -84,7 +84,7 @@ if not frames:
 
 data = pd.concat(frames, ignore_index=True, sort=False)
 with st.expander(tr("Données importées et identifiants", "Imported data and identifiers"), expanded=False):
-    st.dataframe(data, use_container_width=True)
+    st.dataframe(data, width="stretch")
     st.caption(tr(
         "Les fichiers sont empilés sans fusion implicite ni suppression de colonnes. Importez uniquement les observations à analyser ensemble.",
         "Files are stacked without implicit merging or column removal. Upload only observations that belong in the same analysis.",
@@ -234,14 +234,14 @@ if result is None:
     st.stop()
 
 st.subheader(tr("Contrastes : comparaison − référence", "Contrasts: comparison − reference"))
-st.dataframe(result, use_container_width=True)
+st.dataframe(result, width="stretch")
 st.caption(tr(
     "Les p-valeurs corrigées couvrent tous les contrastes estimables affichés. Les IC à 95 % sont ponctuels, sans correction de multiplicité. Pour le modèle mixte, la colonne `inference` indique la méthode (bootstrap ou Wald) ; les valeurs de Wald restent disponibles dans les colonnes `*_wald`. Pour les tests de rangs, l’effet rapporté est une corrélation bisérielle de rang ; aucun IC de différence de moyenne n’est présenté.",
     "Adjusted p-values cover all estimable contrasts shown. The 95% confidence intervals are pointwise and are not multiplicity-adjusted. For the mixed model, the `inference` column states the method (bootstrap or Wald); Wald values remain in the `*_wald` columns. For rank tests, the reported effect is a rank-biserial correlation; no mean-difference interval is shown.",
 ))
 if coef is not None:
     with st.expander(tr("Coefficients des modèles et interactions", "Model coefficients and interactions")):
-        st.dataframe(coef, use_container_width=True)
+        st.dataframe(coef, width="stretch")
         st.caption(tr(
             "Famille de correction distincte : tous les termes fixes hors intercept, pour toutes les mesures sélectionnées.",
             "Separate correction family: all non-intercept fixed terms across the selected outcomes.",

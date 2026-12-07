@@ -14,6 +14,13 @@ def tr(fr, english):
     return english if en else fr
 
 render_beginner_guide("curves", lang)
+mode = st.radio(tr("Type de courbes", "Curve type"),
+                [tr("Excitabilité : f-I et I-V", "Excitability: f-I and I-V"), tr("Cinétiques de plasticité", "Plasticity time courses")],
+                horizontal=True)
+if mode.startswith(("Cinétiques", "Plasticity")):
+    from plasticity_pages import render_population
+    render_population(tr)
+    st.stop()
 st.title(tr("📈 Courbes de population f-I et I-V", "📈 Population f-I and I-V curves"))
 files = st.file_uploader(
     tr("Exports CSV des sweeps — plusieurs cellules et conditions", "Sweep CSV exports — multiple cells and conditions"),
@@ -141,7 +148,7 @@ st.caption(tr(
     f"Une contribution par {unit} et par courant. Les bandes décrivent l’incertitude de la moyenne à chaque courant ; elles ne comparent pas statistiquement les conditions. Avec une seule unité, aucune bande n’est calculée.",
     f"One contribution per {unit} and current. Bands describe uncertainty around the mean at each current; they do not statistically compare conditions. No band is calculated when only one unit is available.",
 ))
-st.dataframe(summary, use_container_width=True)
+st.dataframe(summary, width="stretch")
 settings = dict(unit=unit, error=error_choice, individual_curves=individual, sources=sources,
                 metadata=metadata.to_dict("records"), current_unit="pA",
                 aggregation="sweeps within cell, then equal cell means within animal")

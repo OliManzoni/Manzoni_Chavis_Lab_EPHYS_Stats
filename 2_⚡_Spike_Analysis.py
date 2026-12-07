@@ -270,7 +270,7 @@ if uploaded_file is not None:
             "Rheobase_mV": [rheo_v]
         })
         for name, value in metadata.items(): df_global[name] = value
-        col_exp1.download_button(T["exp_global"][lang], df_global.to_csv(index=False).encode('utf-8'), f"{uploaded_file.name}_Global.csv", use_container_width=True)
+        col_exp1.download_button(T["exp_global"][lang], df_global.to_csv(index=False).encode('utf-8'), f"{uploaded_file.name}_Global.csv", width="stretch")
 
         ap_ahp_relative = [v_t - a if not np.isnan(v_t) and not np.isnan(a) else np.nan for v_t, a in zip(v_thresh_list, ap_ahp)]
 
@@ -292,7 +292,7 @@ if uploaded_file is not None:
         st.download_button('Exporter tous les sweeps avec les exclusions', df_sweeps_all.to_csv(index=False), f'{uploaded_file.name}_All_Sweeps.csv')
         # Filtrer le tableau des sweeps pour exclure les traces concernées de l'exportation
         df_sweeps_filtered = df_sweeps_all[~df_sweeps_all['Sweep'].isin(excluded_sweeps)].reset_index(drop=True)
-        col_exp2.download_button(T["exp_sweeps"][lang], df_sweeps_filtered.to_csv(index=False).encode('utf-8'), f"{uploaded_file.name}_Sweeps.csv", use_container_width=True)
+        col_exp2.download_button(T["exp_sweeps"][lang], df_sweeps_filtered.to_csv(index=False).encode('utf-8'), f"{uploaded_file.name}_Sweeps.csv", width="stretch")
 
         # --- README, FORMALISME & CITATION ---
         st.divider()

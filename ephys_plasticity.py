@@ -176,3 +176,159 @@ def cell_summary(df, norm_window, late_window, refs, *, rs_tolerance_pct=20.0):
         row['Rs_change_late_pct'] = change
         row['Rs_stable'] = bool(abs(change) <= rs_tolerance_pct)
     return row
+
+
+# --- Field potentials (fEPSP) -------------------------------------------------------------
+
+def _trapezoid(y, x):
+    return float(np.trapezoid(y, x=x)) if hasattr(np, 'trapezoid') else float(np.trapz(y, x=x))
+
+
+def fepsp_slope(t, signal, peak_idx, low=0.2, high=0.8):
+    """Slope (mV/ms) of the rising phase between ``low`` and ``high`` of the peak.
+
+    ``signal`` is polarity-corrected (the response is positive). The search starts at the
+    peak and walks backwards while the signal stays above the low level, so a fibre volley
+    or a stimulus artifact that returns to baseline before the response does not enter the fit. With three or more
+    samples between the two levels, the slope is the least-squares regression on those
+    samples; otherwise the two interpolated crossing times are used.
+    """
+    amp = signal[peak_idx]
+    if not np.isfinite(amp) or amp <= 0 or peak_idx < 2:
+        return np.nan
+    lo, hi = low * amp, high * amp
+    i = peak_idx
+    while i > 0 and signal[i - 1] > lo:
+        i -= 1
+    start = i - 1  # last sample at or below the low level before the peak
+    if start < 0:
+        return np.nan
+    seg_t, seg_y = t[start:peak_idx + 1], signal[start:peak_idx + 1]
+    inside = (seg_y >= lo) & (seg_y <= hi)
+    if inside.sum() >= 3:
+        # least-squares slope on every sample of the rising phase between the two levels
+        slope = np.polyfit(seg_t[inside] * 1000.0, seg_y[inside], 1)[0]
+    else:
+        # few samples (low sampling rate or very fast rise): interpolated crossing times
+        rising = np.maximum.accumulate(seg_y)
+        t_lo = np.interp(lo, rising, seg_t * 1000.0)
+        t_hi = np.interp(hi, rising, seg_t * 1000.0)
+        slope = (hi - lo) / (t_hi - t_lo) if t_hi > t_lo else np.nan
+    return float(slope)
+
+
+def fepsp_measure(t, response, zero_win, peak_win, *, negative=True, slope_range=(0.2, 0.8),
+                  raw=None, fv_win=None):
+    """fEPSP amplitude, area (mV·s), 20–80 % slope (mV/ms) and optional fibre-volley amplitude.
+
+    ``response`` is the trace used for the synaptic measures (CNQX-subtracted on the fEPSP
+    page). Values are positive whatever the polarity. The fibre volley, removed by the CNQX
+    subtraction, is measured on ``raw`` (the unsubtracted sweep) as its extremum in
+    ``fv_win`` relative to the zero window.
+    """
+    zero = _window(t, *zero_win)
+    sign = -1.0 if negative else 1.0
+    signal = sign * (response - np.mean(response[zero]))
+    idx = np.flatnonzero(_window(t, *peak_win))
+    k = idx[int(np.argmax(signal[idx]))]
+    out = dict(Amp_raw=float(signal[k]), Charge_raw=_trapezoid(signal[idx], t[idx]),
+               Slope_raw=fepsp_slope(t, signal, k, *slope_range),
+               Peak_latency_ms=float((t[k] - peak_win[0]) * 1000.0))
+    if fv_win is not None:
+        source = response if raw is None else raw
+        raw_signal = sign * (source - np.mean(source[zero]))
+        out['FV_raw'] = float(np.max(raw_signal[_window(t, *fv_win)]))
+    return out
+
+
+def normalize_columns(df, norm_window, columns):
+    """Add ``<name>_norm`` (% of the mean over ``norm_window``) for each ``<name>_raw`` column."""
+    out = df.copy()
+    ref = out.Time_min.between(*norm_window)
+    if 'Included' in out:
+        ref &= out.Included
+    refs = {}
+    for name in columns:
+        value = out.loc[ref, f'{name}_raw'].mean()
+        if not np.isfinite(value) or value <= 0:
+            raise ValueError(f'Référence nulle ou absente pour « {name} » dans la fenêtre de normalisation.')
+        out[f'{name}_norm'] = out[f'{name}_raw'] / value * 100
+        refs[name] = float(value)
+    return out, refs
+
+
+def bin_columns(df, bin_min, columns):
+    d = df.loc[df['Included']] if 'Included' in df else df
+    d = d.assign(Bin_id=np.floor(d.Time_min / bin_min))
+    agg = dict(Time_avg=('Time_min', 'mean'), N_sweeps=('Time_min', 'count'))
+    for name in columns:
+        agg[f'{name}_m'] = (f'{name}_norm', 'mean')
+        agg[f'{name}_sem'] = (f'{name}_norm', 'sem')
+        agg[f'{name}_sd'] = (f'{name}_norm', 'std')
+    return d.groupby('Bin_id').agg(**agg).reset_index()
+
+
+def analyze_fepsp_pair(t, base_sweeps, post_sweeps, cnqx_idx, *, zero_win, peak_win, negative=True,
+                       slope_range=(0.2, 0.8), fv_win=None, sweep_interval_s=10., induction_min=10.,
+                       post_idx=None):
+    """Whole fEPSP experiment: CNQX template subtraction, per-sweep measures, time axis.
+
+    ``cnqx_idx`` are the post-file sweeps averaged as CNQX template; ``post_idx`` the post
+    sweeps measured (default: every sweep before the first CNQX sweep).
+    """
+    n = min(len(t), min(len(s) for s in list(base_sweeps) + list(post_sweeps)))
+    t = np.asarray(t[:n], float)
+    cnqx = np.mean([post_sweeps[i][:n] for i in cnqx_idx], axis=0)
+    if post_idx is None:
+        post_idx = range(0, min(cnqx_idx))
+    def rows(sweeps, indices):
+        out = []
+        for i in indices:
+            raw = np.asarray(sweeps[i][:n], float)
+            out.append(dict(Sweep=int(i), **fepsp_measure(t, raw - cnqx, zero_win, peak_win, negative=negative,
+                                                          slope_range=slope_range, raw=raw, fv_win=fv_win)))
+        return out
+    return build_time_course(rows(base_sweeps, range(len(base_sweeps))), rows(post_sweeps, post_idx),
+                             sweep_interval_s, induction_min), cnqx
+
+
+def summarize_fepsp(df, measures, norm_window, late_window, refs):
+    """One row per fEPSP recording: baseline reference (raw units) and late value (% baseline)."""
+    late = df.loc[df.Time_min.between(*late_window)]
+    row = dict(N_sweeps_baseline=int(df.Time_min.between(*norm_window).sum()), N_sweeps_late=len(late),
+               Late_window_min=f'{late_window[0]:g}–{late_window[1]:g}')
+    units = dict(Amp='mV', Charge='mV_s', Slope='mV_per_ms', FV='mV')
+    for name in measures:
+        row[f'Baseline_{name}_{units.get(name, "raw")}'] = refs[name]
+        row[f'Late_{name}_pct'] = late[f'{name}_norm'].mean()
+    return row
+
+
+# --- Population time courses --------------------------------------------------------------
+
+def population_time_course(df, measure, bin_min, unit='Animal_ID'):
+    """Mean normalized time course across cells or animals.
+
+    Sweeps are first averaged within each cell and time bin, then cells within each animal
+    (when ``unit`` is ``'Animal_ID'``), so every independent unit weighs the same whatever
+    its number of sweeps or cells. Returns (units table, summary table).
+    """
+    column = f'{measure}_norm'
+    d = df.copy()
+    if 'Included' in d:
+        d = d.loc[d.Included.astype(str).str.lower().isin(['true', '1'])]
+    d = d.loc[d[column].notna()]
+    d['Bin_id'] = np.floor(d.Time_min / bin_min).astype(int)
+    keys = ['Condition', 'Animal_ID', 'Cell_ID', 'Bin_id']
+    cells = d.groupby(keys, as_index=False, dropna=False)[column].mean()
+    if unit == 'Animal_ID':
+        units = cells.groupby(['Condition', 'Animal_ID', 'Bin_id'], as_index=False, dropna=False)[column].mean()
+    else:
+        units = cells.assign(Unit=cells.Animal_ID.fillna('').astype(str) + ' / ' + cells.Cell_ID.astype(str))
+    units['Time_min'] = (units.Bin_id + 0.5) * bin_min
+    summary = units.groupby(['Condition', 'Bin_id'], as_index=False).agg(
+        Time_min=('Time_min', 'first'), N=(column, 'count'), Mean=(column, 'mean'),
+        SEM=(column, 'sem'), SD=(column, 'std'))
+    from scipy import stats
+    summary['CI95_halfwidth'] = stats.t.ppf(.975, summary.N - 1) * summary.SEM
+    return units, summary

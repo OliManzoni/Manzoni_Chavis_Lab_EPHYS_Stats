@@ -12,12 +12,12 @@ if english:
     )
     st.subheader("Choose an analysis")
     st.markdown(
-        "- **Synaptic plasticity (LTP/LTD):** fEPSP measurements, time normalization, and sweep-level exports.\n"
+        "- **Synaptic plasticity (LTP/LTD):** fEPSP 20–80% slope, amplitude and fibre volley, time normalization, and sweep-level exports.\n"
         "- **Whole-cell EPSC plasticity:** evoked EPSC amplitude, charge and PPR in voltage clamp, with access-resistance and holding-current monitoring.\n"
         "- **Action potentials and excitability:** intrinsic properties, f-I and I-V curves.\n"
         "- **Spontaneous AMPA / GABA events:** event detection and export.\n"
-        "- **Batch analysis:** process multiple ABF files, summarize by cell, and review the processing log.\n"
-        "- **Population curves:** averages by cell or animal, uncertainty bands, and exportable figures.\n"
+        "- **Batch analysis:** process multiple ABF files or plasticity recording pairs, summarize by cell, and review the processing log.\n"
+        "- **Population curves:** f-I / I-V curves and plasticity time courses averaged by cell or animal, with uncertainty and exportable figures.\n"
         "- **Statistics:** independent or paired groups, mixed models, effect sizes, and multiple-comparison corrections."
     )
     st.info("For population analyses, provide Condition, Animal_ID, and Cell_ID. Figures can be exported as PDF, SVG, or PNG; analysis settings are included with results.")
@@ -31,12 +31,12 @@ else:
     )
     st.subheader("Choisir une analyse")
     st.markdown(
-        "- **Plasticité synaptique (LTP/LTD)** : mesures fEPSP, normalisation temporelle et export par sweep.\n"
+        "- **Plasticité synaptique (LTP/LTD)** : pente fEPSP 20–80 %, amplitude et volée de fibres, normalisation temporelle et export par sweep.\n"
         "- **Plasticité des EPSC en cellule entière** : amplitude, charge et PPR des EPSC évoqués en voltage-clamp, avec suivi de la résistance d’accès et du courant de maintien.\n"
         "- **Potentiels d’action et excitabilité** : propriétés intrinsèques, courbes f-I et I-V.\n"
         "- **Événements spontanés AMPA / GABA** : détection et export des événements.\n"
-        "- **Traitement par lots** : analyse de plusieurs fichiers ABF, résumé par cellule et journal de traitement.\n"
-        "- **Courbes de population** : moyennes par cellule ou animal, intervalles d’incertitude et figures exportables.\n"
+        "- **Traitement par lots** : analyse de plusieurs fichiers ABF ou de paires d’enregistrements de plasticité, résumé par cellule et journal de traitement.\n"
+        "- **Courbes de population** : courbes f-I / I-V et cinétiques de plasticité moyennées par cellule ou animal, avec incertitude et figures exportables.\n"
         "- **Statistiques** : groupes indépendants ou appariés, modèles mixtes, tailles d’effet et corrections multiples."
     )
     st.info("Pour les analyses de population, renseignez Condition, Animal_ID et Cell_ID. Les figures s’exportent en PDF, SVG ou PNG ; les paramètres sont joints aux résultats.")

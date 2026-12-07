@@ -1,4 +1,4 @@
-from ephys_analysis import analyze_epsc
+from ephys_analysis import analyze_epsc, analyze_spontaneous
 from ephys_ui import recording_metadata, export_parameters
 from ephys_ui import show_figure, logo_path as get_logo_path
 from ephys_analysis import read_abf
@@ -148,7 +148,7 @@ st.divider()
 # INTERCEPTION DU FICHIER (Pour synchroniser Nyquist et purger le cache)
 # =========================================================================
 file = st.file_uploader(T["up_btn"], type=["abf"])
-st.caption("Analyse du premier sweep et du premier canal. Les exports des traces suivent la fenêtre de zoom affichée.")
+st.caption("Premier canal ; tous les sweeps sont analysés par défaut (réglable dans le menu latéral). Les exports des traces suivent la fenêtre de zoom affichée." if lang == "Français" else "First channel; all sweeps are analyzed by default (adjustable in the sidebar). Trace exports follow the displayed zoom window.")
 
 if file:
     metadata = recording_metadata('ampa', file.name)
@@ -204,8 +204,8 @@ auto_z = st.sidebar.checkbox(T["autoz"], value=True)
 
 st.sidebar.markdown(T["nav"])
 col_b1, col_b2 = st.sidebar.columns(2)
-col_b1.button(T["left"], on_click=scroll_left, use_container_width=True)
-col_b2.button(T["right"], on_click=scroll_right, use_container_width=True)
+col_b1.button(T["left"], on_click=scroll_left, width="stretch")
+col_b2.button(T["right"], on_click=scroll_right, width="stretch")
 col_x1, col_x2 = st.sidebar.columns(2)
 col_x1.number_input(T["start"], step=0.1, key="ampa_x_start")
 col_x2.number_input(T["end"], step=0.1, key="ampa_x_end")
@@ -222,12 +222,25 @@ export_container = st.container()
 # TRAITEMENT ALGORITHMIQUE SÉCURISÉ EN CACHE (Ne s'exécute pas au zoom Y)
 # =========================================================================
 if file:
+
+    _abf_for_sweeps = session_compute('ampa_abf', current_file_digest, lambda: read_abf(file_bytes))
+    if _abf_for_sweeps.sweepCount > 1:
+        _fr = lang == "Français"
+        all_sweeps = st.sidebar.radio(
+            "Sweeps analysés" if _fr else "Analyzed sweeps",
+            [("Tous" if _fr else "All") + f" ({_abf_for_sweeps.sweepCount})", "Premier seulement" if _fr else "First only"],
+            help=("Les sweeps sont mis bout à bout, chacun centré sur sa médiane ; les événements à moins de 20 ms d’une jonction "
+                  "sont écartés et la durée utilisée pour la fréquence exclut ces marges." if _fr else
+                  "Sweeps are joined end to end, each centred on its median; events within 20 ms of a junction are discarded "
+                  "and the duration used for frequency excludes these margins.")).startswith(("Tous", "All"))
+    else:
+        all_sweeps = False
     current_analysis_params = {
         'file_name': file.name, 'baseline_mode': baseline_mode, 'use_bessel': use_bessel,
         'cutoff': st.session_state.ampa_cutoff_val, 'threshold': threshold, 
         'use_amp_filter': use_amp_filter, 'amp_limit': amp_limit, 
         'use_rise_filter': use_rise_filter, 'rise_limit': rise_limit,
-        'second_pass_factor': second_pass_factor
+        'second_pass_factor': second_pass_factor, 'all_sweeps': all_sweeps
     }
     
     need_recomputation = (st.session_state.ampa_analysis_results is None or 
@@ -238,9 +251,10 @@ if file:
             st.session_state.ampa_analysis_results = None
             try:
                 abf = session_compute('ampa_abf', current_file_digest, lambda: read_abf(file_bytes))
-                computed = analyze_epsc(abf, baseline_mode == T['dyn'], use_bessel, cutoff, threshold,
-                                        use_amp_filter, amp_limit, use_rise_filter, rise_limit,
-                                        second_pass_factor=second_pass_factor)
+                computed = analyze_spontaneous('ampa', abf, baseline_mode == T['dyn'], use_bessel, cutoff, threshold,
+                                               use_amp_filter, amp_limit, use_rise_filter, rise_limit,
+                                               second_pass_factor=second_pass_factor,
+                                               sweeps='all' if all_sweeps else [0])
                 computed['msg'] = T['msg_p2'].format(len(computed['valid_ev_base']),len(computed['valid_ev_iter'])) if computed['has_waveforms'] else T['err_p1']
                 st.session_state.ampa_analysis_results = computed
                 st.session_state.ampa_last_analysis_params = current_analysis_params
@@ -301,14 +315,14 @@ if file:
             st.info('Aucun événement retenu en seconde passe avec ces paramètres.')
             empty_summary = pd.DataFrame([dict(metadata, Frequency_Hz=0., N_Events=0, Mean_Amplitude_pA=np.nan, Mean_Charge_fC=np.nan, Mean_Rise_ms=np.nan)])
             st.download_button('Exporter le résumé par cellule', empty_summary.to_csv(index=False), file.name+'_Summary.csv')
-            export_parameters(dict(metadata=metadata, sha256=current_file_digest, analysis=current_analysis_params, sweep=0), key='ampa')
+            export_parameters(dict(metadata=metadata, sha256=current_file_digest, analysis=current_analysis_params, sweeps=res['sweeps']), key='ampa')
         if len(res['valid_ev_iter']) > 0:
             df_iter = pd.DataFrame(res['valid_ev_iter'])
             st.divider()
             
-            duration_s = len(res['times']) / res['fs']
+            duration_s = res['duration_s']
             freq_hz = len(df_iter) / duration_s if duration_s > 0 else np.nan
-            export_parameters(dict(metadata=metadata, sha256=current_file_digest, analysis=current_analysis_params, sweep=0, duration_s=duration_s), key='ampa')
+            export_parameters(dict(metadata=metadata, sha256=current_file_digest, analysis=current_analysis_params, sweeps=res['sweeps'], duration_s=duration_s), key='ampa')
             summary = pd.DataFrame([dict(metadata, Frequency_Hz=freq_hz, N_Events=len(df_iter), Mean_Amplitude_pA=df_iter.amp_scaled.mean(), Mean_Charge_fC=df_iter.charge_scaled.mean(), Mean_Rise_ms=df_iter.rise.mean())])
             st.download_button('Exporter le résumé par cellule', summary.to_csv(index=False), file.name+'_Summary.csv')
             st.subheader(f"{T['stat_glob']} | n={len(df_iter)}")

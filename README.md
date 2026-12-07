@@ -56,11 +56,11 @@ Les graphiques peuvent être téléchargés en PDF, SVG ou PNG. Les pages de sta
 
 Les sweeps d’un enregistrement décrivent la variabilité de cet enregistrement ; ils ne remplacent pas les unités biologiques indépendantes. Les mesures automatisées restent inspectables dans les pages de tracés. Les détecteurs spontanés utilisent le premier canal. Le traitement par lots couvre potentiels d’action, AMPA, GABA et les paires de plasticité ; pour le fEPSP en lot, la référence CNQX est formée des N derniers sweeps de chaque fichier post.
 
-L’état du projet, les contrôles réalisés et les limites connues sont décrits dans [POINT_PROJET.md](POINT_PROJET.md). Le fichier `app_biophysique.py` est l’ancienne application fEPSP autonome, conservée pour les déploiements qui la lancent encore ; l’application de référence est `streamlit_app.py`.
+L’état du projet, les contrôles réalisés et les limites connues sont décrits dans [POINT_PROJET.md](POINT_PROJET.md). L’application se lance avec `streamlit_app.py`.
 
 ### Citation
 
-Pour citer précisément cette version 2.0.0, utilisez son DOI : [10.5281/zenodo.23559027](https://doi.org/10.5281/zenodo.23559027). Pour citer le projet toutes versions confondues, utilisez le DOI concept : [10.5281/zenodo.19910815](https://doi.org/10.5281/zenodo.19910815).
+Le fichier `CITATION.cff` (bouton « Cite this repository » sur GitHub) donne la référence à jour ; auteur : Olivier J. Manzoni. Pour citer précisément la version 2.0.0, utilisez son DOI : [10.5281/zenodo.23559027](https://doi.org/10.5281/zenodo.23559027). Pour citer le projet toutes versions confondues, utilisez le DOI concept : [10.5281/zenodo.19910815](https://doi.org/10.5281/zenodo.19910815).
 
 ## English
 
@@ -112,8 +112,8 @@ Figures can be downloaded as PDF, SVG, or PNG. Statistics, population-curve, and
 
 Sweeps from one recording describe within-recording variability; they do not replace independent biological units. Automated measurements remain inspectable in the trace views. Spontaneous-event detectors use the first channel. Batch processing covers action potentials, AMPA, GABA, and plasticity pairs; for fEPSP batches, the CNQX reference is the last N sweeps of each post file.
 
-Project status, checks, and known limitations are described in [POINT_PROJET.md](POINT_PROJET.md) (in French). `app_biophysique.py` is the former standalone fEPSP app, kept for deployments that still launch it; the reference app is `streamlit_app.py`.
+Project status, checks, and known limitations are described in [POINT_PROJET.md](POINT_PROJET.md) (in French). The app is launched with `streamlit_app.py`.
 
 ### Citation
 
-For this specific version 2.0.0, cite its version DOI: [10.5281/zenodo.23559027](https://doi.org/10.5281/zenodo.23559027). For the project across all versions, use the concept DOI: [10.5281/zenodo.19910815](https://doi.org/10.5281/zenodo.19910815).
+The `CITATION.cff` file (“Cite this repository” button on GitHub) gives the current reference; author: Olivier J. Manzoni. For the specific version 2.0.0, cite its version DOI: [10.5281/zenodo.23559027](https://doi.org/10.5281/zenodo.23559027). For the project across all versions, use the concept DOI: [10.5281/zenodo.19910815](https://doi.org/10.5281/zenodo.19910815).

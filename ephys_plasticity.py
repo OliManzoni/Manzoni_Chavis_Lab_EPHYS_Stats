@@ -270,11 +270,12 @@ def bin_columns(df, bin_min, columns):
 
 def analyze_fepsp_pair(t, base_sweeps, post_sweeps, cnqx_idx, *, zero_win, peak_win, negative=True,
                        slope_range=(0.2, 0.8), fv_win=None, sweep_interval_s=10., induction_min=10.,
-                       post_idx=None):
+                       post_idx=None, base_idx=None):
     """Whole fEPSP experiment: CNQX template subtraction, per-sweep measures, time axis.
 
     ``cnqx_idx`` are the post-file sweeps averaged as CNQX template; ``post_idx`` the post
-    sweeps measured (default: every sweep before the first CNQX sweep).
+    sweeps measured (default: every sweep before the first CNQX sweep); ``base_idx`` the
+    baseline sweeps measured (default: all).
     """
     n = min(len(t), min(len(s) for s in list(base_sweeps) + list(post_sweeps)))
     t = np.asarray(t[:n], float)
@@ -288,7 +289,9 @@ def analyze_fepsp_pair(t, base_sweeps, post_sweeps, cnqx_idx, *, zero_win, peak_
             out.append(dict(Sweep=int(i), **fepsp_measure(t, raw - cnqx, zero_win, peak_win, negative=negative,
                                                           slope_range=slope_range, raw=raw, fv_win=fv_win)))
         return out
-    return build_time_course(rows(base_sweeps, range(len(base_sweeps))), rows(post_sweeps, post_idx),
+    if base_idx is None:
+        base_idx = range(len(base_sweeps))
+    return build_time_course(rows(base_sweeps, base_idx), rows(post_sweeps, post_idx),
                              sweep_interval_s, induction_min), cnqx
 
 

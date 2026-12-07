@@ -15,7 +15,7 @@ import pandas as pd
 try:
     import pyabf
 except ImportError:
-    st.error("Le module pyabf n'est pas installé. Exécutez : pip install pyabf")
+    st.error("Le module pyabf n'est pas installé / pyabf is not installed: pip install pyabf")
 
 # --- CONFIGURATION ---
 
@@ -110,7 +110,7 @@ if file:
     try:
         abf = session_compute('ipsc_abf', identity, lambda: read_abf(payload))
     except Exception as exc:
-        st.error(f'Lecture ABF impossible : {exc}'); st.stop()
+        st.error((f'Lecture ABF impossible : {exc}') if lang == 'Français' else (f'Could not read ABF: {exc}')); st.stop()
     if st.session_state.get('gaba_file_digest') != identity:
         st.session_state.gaba_file_digest = identity
         st.session_state.gaba_fs_nyquist = abf.dataRate / 2
@@ -229,9 +229,9 @@ if file:
         
         # --- EXPORT ---
         if not valid_ev:
-            st.info('Aucun événement retenu avec ces paramètres.')
+            st.info(('Aucun événement retenu avec ces paramètres.' if lang == 'Français' else 'No event retained with these settings.'))
             empty_summary = pd.DataFrame([dict(metadata, Frequency_Hz=0., N_Events=0, Mean_Amplitude_pA=np.nan, Mean_Charge_fC=np.nan, Mean_Rise_ms=np.nan)])
-            st.download_button('Exporter le résumé par cellule', empty_summary.to_csv(index=False), file.name+'_Summary.csv')
+            st.download_button(('Exporter le résumé par cellule' if lang == 'Français' else 'Export the per-cell summary'), empty_summary.to_csv(index=False), file.name+'_Summary.csv')
             export_parameters(dict(metadata=metadata, sha256=identity, parameters=params, sweeps=res['sweeps']), key='gaba')
         if valid_ev:
             df = pd.DataFrame(valid_ev)
@@ -241,12 +241,12 @@ if file:
             freq_hz = len(df) / duration_s if duration_s > 0 else np.nan
             export_parameters(dict(metadata=metadata, sha256=identity, parameters=params, sweeps=res['sweeps'], duration_s=duration_s), key='gaba')
             summary = pd.DataFrame([dict(metadata, Frequency_Hz=freq_hz, N_Events=len(df), Mean_Amplitude_pA=df.amp.mean(), Mean_Charge_fC=df.area.mean(), Mean_Rise_ms=df.rise.mean())])
-            st.download_button('Exporter le résumé par cellule', summary.to_csv(index=False), file.name+'_Summary.csv')
-            st.subheader(f"Total Events: {len(valid_ev)} | Freq: {freq_hz:.2f} Hz")
+            st.download_button(('Exporter le résumé par cellule' if lang == 'Français' else 'Export the per-cell summary'), summary.to_csv(index=False), file.name+'_Summary.csv')
+            st.subheader((f'Événements : {len(valid_ev)} | Fréquence : {freq_hz:.2f} Hz') if lang == 'Français' else (f'Total events: {len(valid_ev)} | Frequency: {freq_hz:.2f} Hz'))
             
             col_exp1, col_exp2 = st.columns(2)
             df_export = df[['time', 'amp', 'rise', 'decay', 'area', 'iei']].assign(**metadata)
             col_exp1.download_button(label="📁 Download Events (CSV)", data=df_export.to_csv(index=False).encode('utf-8'), file_name='events.csv', mime='text/csv')
 
-    except Exception as e: st.error(f"Error: {e}")
+    except Exception as e: st.error((f'Erreur : {e}') if lang == 'Français' else (f'Error: {e}'))
 

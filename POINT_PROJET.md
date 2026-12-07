@@ -28,6 +28,9 @@ Les calculs sont séparés de l’interface : `ephys_analysis.py` (excitabilité
 - Courbes de population pour les cinétiques de plasticité (moyenne par cellule puis par animal).
 - Traitement par lots des paires baseline/post, fEPSP et cellule entière.
 - Tests automatiques sur GitHub (Actions, Python 3.10 et 3.12) ; remplacement de `use_container_width`, Streamlit ≥ 1.50 requis.
+- La charge reste la mesure principale du fEPSP. Les sweeps baseline et post sélectionnés sont désormais ceux qui sont analysés (et plus seulement inspectés), ce qui permet d’exclure un wash-in ; le temps suit le numéro réel des sweeps.
+- Messages restants traduits dans les pages AMPA, GABA et excitabilité.
+- Ajout de `CITATION.cff` (auteur : Olivier J. Manzoni, version 2.1.0, DOI concept) ; suppression de l’ancienne application autonome `app_biophysique.py`.
 
 **Première série (6 décembre)**
 
@@ -53,7 +56,7 @@ Les calculs sont séparés de l’interface : `ephys_analysis.py` (excitabilité
 
 ## Contrôles réalisés
 
-- **42 tests automatisés** réussis avec statsmodels 0.14.6 et 0.15.0, et avec Streamlit 1.50 et 1.68 : accords avec SciPy, appariement, unités indépendantes, familles de comparaisons, modèle mixte imbriqué, bootstrap (reproductibilité, absence d’effet, structure imbriquée avec pente aléatoire), excitabilité sur une cellule passive simulée (τ, Rin, fenêtre lue dans la commande), détecteurs AMPA/GABA, mesures de cellule entière (amplitude, PPR, Rs, Rt, Rm, Ihold, signalement de Rs) exécution complète des pages fEPSP et cellule entière sur des fichiers ABF, pente 20–80 % (rampe linéaire connue, volée de fibres, polarité positive, bruit, échantillonnage à 2 kHz), analyse multi-sweeps (même nombre d’événements et même fréquence qu’un enregistrement continu), lots de plasticité et moyennes de population (pondération égale des animaux).
+- **43 tests automatisés** réussis avec statsmodels 0.14.6 et 0.15.0, et avec Streamlit 1.50 et 1.68 : accords avec SciPy, appariement, unités indépendantes, familles de comparaisons, modèle mixte imbriqué, bootstrap (reproductibilité, absence d’effet, structure imbriquée avec pente aléatoire), excitabilité sur une cellule passive simulée (τ, Rin, fenêtre lue dans la commande), détecteurs AMPA/GABA, mesures de cellule entière (amplitude, PPR, Rs, Rt, Rm, Ihold, signalement de Rs) exécution complète des pages fEPSP et cellule entière sur des fichiers ABF, pente 20–80 % (rampe linéaire connue, volée de fibres, polarité positive, bruit, échantillonnage à 2 kHz), analyse multi-sweeps (même nombre d’événements et même fréquence qu’un enregistrement continu), lots de plasticité et moyennes de population (pondération égale des animaux).
 - **Non-régression** : sur un enregistrement simulé de 20 s contenant 150 événements, les sorties AMPA et GABA avec les réglages par défaut sont identiques à celles de la version 2.0.0, avec et sans ligne de base dynamique. Les 27 sorties de l’analyse d’excitabilité sont identiques sur une cellule simulée de 9 sweeps.
 - **Calibration du modèle mixte** : 150 jeux de données simulés sans effet (3 animaux par groupe, 4 mesures par animal). Faux positifs au seuil de 5 % : 12,7 % avec Wald, 4,7 % avec le bootstrap paramétrique (99 tirages par jeu de données).
 

@@ -248,16 +248,18 @@ if f_base and f_post:
 
     st.sidebar.header(T['sweep_sel'])
     c_s1, c_s2 = st.sidebar.columns(2)
-    bsl_s = c_s1.number_input(T['base_s'], 0, abf_b.sweepCount-1, max(0, abf_b.sweepCount-5))
+    bsl_s = c_s1.number_input(T['base_s'], 0, abf_b.sweepCount-1, 0)
     bsl_e = c_s2.number_input(T['base_e'], 0, abf_b.sweepCount-1, abf_b.sweepCount-1)
     
     c_s3, c_s4 = st.sidebar.columns(2)
     pst_s = c_s3.number_input(T['post_s'], 0, abf_p.sweepCount-1, 0)
-    pst_e = c_s4.number_input(T['post_e'], 0, abf_p.sweepCount-1, min(4, abf_p.sweepCount-1))
+    pst_e = c_s4.number_input(T['post_e'], 0, abf_p.sweepCount-1, max(0, abf_p.sweepCount-6))
 
     st.sidebar.subheader(T['cnqx_ref'])
     cnqx_s = st.sidebar.number_input(T['cnqx_s'], 0, abf_p.sweepCount-1, max(0, abf_p.sweepCount-5))
     cnqx_e = st.sidebar.number_input(T['cnqx_e'], 0, abf_p.sweepCount-1, abf_p.sweepCount-1)
+    st.sidebar.caption(tr('Les sweeps baseline et post sélectionnés sont ceux analysés et inspectés ; excluez par exemple un wash-in en avançant « Post : début ». Le temps suit le numéro réel des sweeps.',
+                          'The selected baseline and post sweeps are the ones analyzed and inspected; exclude e.g. a wash-in by moving “Post: start”. Time follows the actual sweep numbers.'))
 
     if bsl_s > bsl_e or pst_s > pst_e or cnqx_s > cnqx_e:
         st.error(tr('La sélection des sweeps est inversée.', 'The sweep selection is reversed.')); st.stop()
@@ -302,10 +304,10 @@ if f_base and f_post:
 
     if t_bsl_start < 0 or p_start < 0 or max(t_bsl_end,p_end) > abf_b.sweepX[-1]:
         st.error(tr('Les fenêtres de mesure doivent rester dans la durée du sweep.', 'Measurement windows must lie within the sweep.')); st.stop()
-    if cnqx_s == 0:
-        st.error(tr('Aucun sweep post-induction avant la référence CNQX : le 1er sweep CNQX doit être > 0.',
-                    'No post-induction sweep before the CNQX reference: the first CNQX sweep must be > 0.')); st.stop()
-    extraction_signature = (identity_b, identity_p, cnqx_s, cnqx_e, t_bsl_start, t_bsl_end, p_start, p_end, negative, fv_win)
+    if pst_e >= cnqx_s:
+        st.error(tr('Les sweeps post analysés doivent précéder la référence CNQX : « Post : fin » doit être inférieur au 1er sweep CNQX.',
+                    'Analyzed post sweeps must precede the CNQX reference: “Post: end” must be below the first CNQX sweep.')); st.stop()
+    extraction_signature = (identity_b, identity_p, bsl_s, bsl_e, pst_s, pst_e, cnqx_s, cnqx_e, t_bsl_start, t_bsl_end, p_start, p_end, negative, fv_win)
     if st.session_state.get('ltp_extraction_signature') != extraction_signature:
         st.session_state.extracted_data = None
         st.session_state.ltp_extraction_signature = extraction_signature
@@ -347,16 +349,16 @@ if f_base and f_post:
             return out
         course, _ = analyze_fepsp_pair(abf_b.sweepX, sweeps(abf_b), sweeps(abf_p), range(cnqx_s, cnqx_e + 1),
                                        zero_win=(t_bsl_start, t_bsl_end), peak_win=(p_start, p_end), negative=negative,
-                                       fv_win=fv_win, sweep_interval_s=1.0, induction_min=0.0)
+                                       fv_win=fv_win, sweep_interval_s=1.0, induction_min=0.0,
+                                       base_idx=range(bsl_s, bsl_e + 1), post_idx=range(pst_s, pst_e + 1))
         st.session_state.extracted_data = course
 
     if st.session_state.extracted_data is not None:
         course = st.session_state.extracted_data.copy()
         dt_m = delta_t / 60.0
-        n_b = int((course.Phase == 'baseline').sum())
-        course['Time_min'] = np.where(course.Phase == 'baseline',
-                                      (np.arange(len(course)) - n_b + 1) * dt_m,
-                                      duree_induction + (np.arange(len(course)) - n_b + 1) * dt_m)
+        # baseline: 0 = last selected baseline sweep; post: actual sweep number, so skipped sweeps keep their time
+        course['Time_min'] = np.where(course.Phase == 'baseline', (course.Sweep - bsl_e) * dt_m,
+                                      duree_induction + (course.Sweep + 1) * dt_m)
         measures = ['Amp', 'Charge', 'Slope'] + (['FV'] if 'FV_raw' in course else [])
         usable, dropped = [], []
         for name in measures:

@@ -16,7 +16,7 @@ import pandas as pd
 try:
     import pyabf
 except ImportError:
-    st.error("Le module pyabf n'est pas installé. Exécutez : pip install pyabf")
+    st.error("Le module pyabf n'est pas installé / pyabf is not installed: pip install pyabf")
 
 # --- CONFIGURATION ---
 
@@ -163,7 +163,7 @@ if file:
             st.session_state.ampa_x_end = min(2.0, abf_init.sweepX[-1])
             st.session_state.ampa_analysis_results = None
         except Exception as exc:
-            st.error(f'Fichier ABF illisible : {exc}')
+            st.error((f'Fichier ABF illisible : {exc}') if lang == 'Français' else (f'Unreadable ABF file: {exc}'))
             st.session_state.ampa_current_file_digest = None
             st.stop()
 
@@ -212,7 +212,7 @@ col_x2.number_input(T["end"], step=0.1, key="ampa_x_end")
 
 # SÉCURITÉ 2 : Empêcher le crash Matplotlib si l'utilisateur inverse le Start et le End
 if st.session_state.ampa_x_start >= st.session_state.ampa_x_end:
-    st.error("Le début doit précéder la fin de la fenêtre.")
+    st.error(('Le début doit précéder la fin de la fenêtre.' if lang == 'Français' else 'Start must precede the end of the window.'))
     st.stop()
 x_zoom = (st.session_state.ampa_x_start, st.session_state.ampa_x_end)
 
@@ -247,7 +247,7 @@ if file:
                           st.session_state.ampa_last_analysis_params != current_analysis_params)
 
     if need_recomputation:
-        with st.spinner("Analyse et détection itérative en cours..."):
+        with st.spinner(('Analyse et détection itérative en cours...' if lang == 'Français' else 'Iterative detection in progress...')):
             st.session_state.ampa_analysis_results = None
             try:
                 abf = session_compute('ampa_abf', current_file_digest, lambda: read_abf(file_bytes))
@@ -260,7 +260,7 @@ if file:
                 st.session_state.ampa_last_analysis_params = current_analysis_params
 
             except Exception as e:
-                st.error(f"Error during analysis: {e}")
+                st.error((f'Erreur pendant l’analyse : {e}') if lang == 'Français' else (f'Error during analysis: {e}'))
 
 
     # =========================================================================
@@ -312,9 +312,9 @@ if file:
             st.error(res['msg'])
 
         if res['has_waveforms'] and not res['valid_ev_iter']:
-            st.info('Aucun événement retenu en seconde passe avec ces paramètres.')
+            st.info(('Aucun événement retenu en seconde passe avec ces paramètres.' if lang == 'Français' else 'No event retained in the second pass with these settings.'))
             empty_summary = pd.DataFrame([dict(metadata, Frequency_Hz=0., N_Events=0, Mean_Amplitude_pA=np.nan, Mean_Charge_fC=np.nan, Mean_Rise_ms=np.nan)])
-            st.download_button('Exporter le résumé par cellule', empty_summary.to_csv(index=False), file.name+'_Summary.csv')
+            st.download_button(('Exporter le résumé par cellule' if lang == 'Français' else 'Export the per-cell summary'), empty_summary.to_csv(index=False), file.name+'_Summary.csv')
             export_parameters(dict(metadata=metadata, sha256=current_file_digest, analysis=current_analysis_params, sweeps=res['sweeps']), key='ampa')
         if len(res['valid_ev_iter']) > 0:
             df_iter = pd.DataFrame(res['valid_ev_iter'])
@@ -324,7 +324,7 @@ if file:
             freq_hz = len(df_iter) / duration_s if duration_s > 0 else np.nan
             export_parameters(dict(metadata=metadata, sha256=current_file_digest, analysis=current_analysis_params, sweeps=res['sweeps'], duration_s=duration_s), key='ampa')
             summary = pd.DataFrame([dict(metadata, Frequency_Hz=freq_hz, N_Events=len(df_iter), Mean_Amplitude_pA=df_iter.amp_scaled.mean(), Mean_Charge_fC=df_iter.charge_scaled.mean(), Mean_Rise_ms=df_iter.rise.mean())])
-            st.download_button('Exporter le résumé par cellule', summary.to_csv(index=False), file.name+'_Summary.csv')
+            st.download_button(('Exporter le résumé par cellule' if lang == 'Français' else 'Export the per-cell summary'), summary.to_csv(index=False), file.name+'_Summary.csv')
             st.subheader(f"{T['stat_glob']} | n={len(df_iter)}")
             
             c1, c2, c3, c4 = st.columns(4)

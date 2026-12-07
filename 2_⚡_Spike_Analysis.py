@@ -45,7 +45,7 @@ T = {
 col_l, col_r = st.columns([2, 5]) 
 with col_l:
     try: st.image(get_logo_path(), width=360) 
-    except: st.info("Chavis-Manzoni Lab") 
+    except Exception: st.info("Chavis-Manzoni Lab") 
 with col_r:
     st.markdown(f"# {T['title'][lang]}")
     st.markdown(f"### {T['subtitle'][lang]}")
@@ -173,7 +173,7 @@ if uploaded_file is not None:
                 sw_idx = st.slider(T["select_sweep"][lang], 0, abf.sweepCount-1, default_sw)
             else:
                 sw_idx = 0
-                st.info("Fichier à Sweep unique (Gap-free).")
+                st.info(('Fichier à sweep unique (gap-free).' if lang == 'Français' else 'Single-sweep file (gap-free).'))
                 
         with col_v2:
             if abf.sweepCount == 1:
@@ -187,7 +187,7 @@ if uploaded_file is not None:
         
         # Warning visuel individuel si l'utilisateur regarde une trace exclue
         if sw_idx in excluded_sweeps:
-            st.warning(f"⚠️ **Attention : Le sweep {sw_idx} sélectionné est marqué comme Depolarization Block et est exclu des analyses macro.**")
+            st.warning((f'⚠️ **Attention : le sweep {sw_idx} sélectionné est marqué comme bloc de dépolarisation et exclu des analyses globales.**') if lang == 'Français' else (f'⚠️ **Warning: selected sweep {sw_idx} is flagged as depolarization block and excluded from global analyses.**'))
             
         st.markdown(f"**{T['morph_title'][lang]} {sw_idx} ({courants[sw_idx]:.1f} {unit_i})**")
         
@@ -289,7 +289,7 @@ if uploaded_file is not None:
         export_parameters(dict(metadata=metadata, file_sha256=identity, spike_threshold=spike_threshold,
                                dvdt_threshold=dvdt_threshold, window_s=list(window_s), depol_block_mv=depol_block_mv,
                                protocol_window_detected_s=detected, excluded_sweeps=excluded_sweeps), key='spikes')
-        st.download_button('Exporter tous les sweeps avec les exclusions', df_sweeps_all.to_csv(index=False), f'{uploaded_file.name}_All_Sweeps.csv')
+        st.download_button(('Exporter tous les sweeps avec les exclusions' if lang == 'Français' else 'Export every sweep with exclusions'), df_sweeps_all.to_csv(index=False), f'{uploaded_file.name}_All_Sweeps.csv')
         # Filtrer le tableau des sweeps pour exclure les traces concernées de l'exportation
         df_sweeps_filtered = df_sweeps_all[~df_sweeps_all['Sweep'].isin(excluded_sweeps)].reset_index(drop=True)
         col_exp2.download_button(T["exp_sweeps"][lang], df_sweeps_filtered.to_csv(index=False).encode('utf-8'), f"{uploaded_file.name}_Sweeps.csv", width="stretch")
@@ -340,4 +340,4 @@ if uploaded_file is not None:
                 """)
 
     except Exception as exc:
-        st.error(f"Analyse interrompue : {exc}")
+        st.error((f'Analyse interrompue : {exc}') if lang == 'Français' else (f'Analysis stopped: {exc}'))

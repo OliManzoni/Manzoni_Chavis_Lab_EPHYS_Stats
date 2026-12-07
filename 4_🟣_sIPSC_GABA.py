@@ -130,25 +130,25 @@ st.session_state.gaba_cutoff_val = int(np.clip(st.session_state.gaba_cutoff_val,
 cutoff = st.sidebar.slider(T["cutoff"], min_cutoff, max_cutoff, key="gaba_cutoff_val")
 
 st.sidebar.header(T["sb_detec"])
-threshold = st.sidebar.slider(T["threshold"], 1.0, 8.0, 2.5)
+threshold = st.sidebar.slider(T["threshold"], 1.0, 8.0, 3.0)
 robust_z = st.sidebar.checkbox(
-    "Z-score robuste (médiane/MAD)" if lang == "Français" else "Robust z-score (median/MAD)", value=False,
-    help=("Désactivé par défaut pour conserver les résultats historiques. Activé, le z-score est calculé comme pour l’AMPA "
-          "et dépend moins de la fréquence et de la taille des événements."
+    "Z-score robuste (médiane/MAD)" if lang == "Français" else "Robust z-score (median/MAD)", value=True,
+    help=("Activé par défaut : le z-score classique est gonflé par les grands événements et peut manquer la plupart des IPSC. "
+          "Décochez pour reproduire une analyse faite avec une version antérieure."
           if lang == "Français" else
-          "Off by default to preserve historical results. When on, the z-score is computed as for AMPA and depends less "
-          "on event frequency and size."))
+          "On by default: the classic z-score is inflated by large events and can miss most IPSCs. "
+          "Untick to reproduce an analysis made with an earlier version."))
 
 st.sidebar.header(T["sb_kinetics"])
 use_amp_filter = st.sidebar.checkbox("Filter Amplitude", value=True)
 # CORRECTION ICI : min_value=0.0 et libellé "Amplitude Absolue"
-amp_limit = st.sidebar.number_input(T["amp_filter"], min_value=0.0, value=5.0 if is_outward else 7.0, step=1.0)
+amp_limit = st.sidebar.number_input(T["amp_filter"], min_value=0.0, value=5.0 if is_outward else 10.0, step=1.0)
 
 use_decay_filter = st.sidebar.checkbox("Filter Decay", value=True)
-decay_limit = st.sidebar.number_input(T["decay_thresh"], value=50.0 if is_outward else 4.0, step=1.0)
+decay_limit = st.sidebar.number_input(T["decay_thresh"], value=50.0, step=1.0)
 
 use_rise_filter = st.sidebar.checkbox("Filter Rise Time", value=True)
-rise_limit = st.sidebar.number_input(T["rise_thresh"], value=5.0 if is_outward else 1.5, step=0.1)
+rise_limit = st.sidebar.number_input(T["rise_thresh"], value=5.0, step=0.1)
 
 st.sidebar.header(T["sb_viz"])
 y_default = (-50, 200) if is_outward else (-200, 50)

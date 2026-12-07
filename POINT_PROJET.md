@@ -22,6 +22,19 @@ Les calculs sont séparés de l’interface : `ephys_analysis.py` (excitabilité
 
 ## Changements de cette version
 
+**Troisième série (7 décembre) : essai sur des enregistrements réels du laboratoire**
+
+Quatorze fichiers ont été passés dans la suite : quatre paires fEPSP baseline/post (LTD, avec CNQX en fin d'enregistrement), un enregistrement fEPSP isolé, une courbe I-V en current-clamp, trois enregistrements de sEPSC AMPA et un d'IPSC (180 s, deux canaux). Les données ne sont pas incluses dans le dépôt.
+
+- **Bug corrigé, détecteur GABA** : la corrélation (`mode='same'`) culminait une demi-longueur de gabarit, soit 15 ms, après le début de l'événement. Aucun recalage n'était fait, contrairement à l'AMPA, donc l'amplitude, le temps de montée et la charge étaient lus sur la décroissance. Sur l'enregistrement réel, les marqueurs tombaient à côté des IPSC. La corrélation est maintenant recalée, et le pic est cherché dans les 10 ms qui suivent le début. Un test de non-régression échoue sur l'ancien code.
+- **GABA, réglages par défaut** : z-score robuste, seuil 3, amplitude ≥ 10 pA, montée ≤ 5 ms, durée équivalente ≤ 50 ms. Avec les anciens réglages (z-score classique, filtres de 1,5 et 4 ms en mode entrant), l'enregistrement réel ne donnait qu'un événement. Avec les nouveaux, il en donne environ 875 (4,9 Hz), d'aspect plausible à l'inspection.
+- **Excitabilité** : la fenêtre d'injection est lue dans le protocole. Sur la courbe I-V réelle, l'échelon commence à 111,7 ms (période de maintien pClamp de 1/64 du sweep). Avec la fenêtre 100–600 ms, τm valait 14,8 ms au lieu de 3,1 ms ; Rin et le nombre de PA ne changeaient presque pas. En lot, la fenêtre est lue dans chaque fichier, et celle utilisée figure dans le résumé.
+- **fEPSP, défaut de sélection** : la fin par défaut des sweeps post incluait l'arrivée du CNQX, ce qui faisait chuter la fenêtre tardive (charge à 37 % au lieu de 72 % sur la paire A). L'arrivée du CNQX est maintenant détectée et la fin des sweeps post est proposée avec une marge de 15 sweeps, sur la page comme en lot. Sur les quatre paires, la détection tombe à quelques sweeps de l'inspection visuelle.
+- **fEPSP, pente** : sur ces petits fEPSP (0,1 à 0,4 mV, montée de 1 à 1,5 ms à 10 kHz, juste après l'artefact), la pente repérée sweep par sweep était très instable. Elle est maintenant ajustée dans une fenêtre fixe, repérée sur la réponse moyenne de baseline. Même ainsi, son CV de baseline reste de 15 à 57 %, contre 4 à 17 % pour la charge et 6 à 10 % pour l'amplitude, ce qui conforte le choix de la charge comme mesure principale. L'application affiche ces CV et signale une mesure trop variable.
+- **fEPSP, durée d'induction** : elle est préremplie à partir des heures de début des fichiers (9,9 à 10,0 min sur les quatre paires, pour 10 min prévues). L'intervalle entre sweeps est lu dans le fichier.
+- **Résultats obtenus** : charge tardive (35 à 45 min) de 74 %, 72 %, 71 % et 100 % de la baseline pour les paires A à D. Le traitement par lots des quatre paires donne les mêmes valeurs que l'analyse fichier par fichier.
+- **AMPA** : 1,8 à 1,9 Hz sur les trois enregistrements, avec des amplitudes médianes de 13 à 15 pA. Quelques événements visibles de 8 à 10 pA sont manqués avec le seuil d'amplitude de 10 pA, un choix conservateur à garder en tête sur les enregistrements bruités.
+
 **Deuxième série (7 décembre)**
 - fEPSP : ajout de la pente initiale 20–80 % (régression sur la phase montante, en remontant depuis le pic) ; la charge reste la mesure principale, affichée en premier ; polarité au choix, volée de fibres en option mesurée sur la trace brute, zoom vertical adapté à l’amplitude du signal, messages bilingues. Le calcul est désormais dans `ephys_plasticity.py` et partagé avec le traitement par lots.
 - Événements spontanés : analyse de tous les sweeps (concaténés, marges de 20 ms aux jonctions), dans les pages et en lot ; option « Premier seulement ».
@@ -56,13 +69,16 @@ Les calculs sont séparés de l’interface : `ephys_analysis.py` (excitabilité
 
 ## Contrôles réalisés
 
-- **43 tests automatisés** réussis avec statsmodels 0.14.6 et 0.15.0, et avec Streamlit 1.50 et 1.68 : accords avec SciPy, appariement, unités indépendantes, familles de comparaisons, modèle mixte imbriqué, bootstrap (reproductibilité, absence d’effet, structure imbriquée avec pente aléatoire), excitabilité sur une cellule passive simulée (τ, Rin, fenêtre lue dans la commande), détecteurs AMPA/GABA, mesures de cellule entière (amplitude, PPR, Rs, Rt, Rm, Ihold, signalement de Rs) exécution complète des pages fEPSP et cellule entière sur des fichiers ABF, pente 20–80 % (rampe linéaire connue, volée de fibres, polarité positive, bruit, échantillonnage à 2 kHz), analyse multi-sweeps (même nombre d’événements et même fréquence qu’un enregistrement continu), lots de plasticité et moyennes de population (pondération égale des animaux).
+- **47 tests automatisés** réussis avec statsmodels 0.14.6 et 0.15.0, et avec Streamlit 1.50 et 1.68 : accords avec SciPy, appariement, unités indépendantes, familles de comparaisons, modèle mixte imbriqué, bootstrap (reproductibilité, absence d’effet, structure imbriquée avec pente aléatoire), excitabilité sur une cellule passive simulée (τ, Rin, fenêtre lue dans la commande), détecteurs AMPA/GABA, mesures de cellule entière (amplitude, PPR, Rs, Rt, Rm, Ihold, signalement de Rs) exécution complète des pages fEPSP et cellule entière sur des fichiers ABF, pente 20–80 % (rampe linéaire connue, volée de fibres, polarité positive, bruit, échantillonnage à 2 kHz), analyse multi-sweeps (même nombre d’événements et même fréquence qu’un enregistrement continu), lots de plasticité et moyennes de population (pondération égale des animaux).
 - **Non-régression** : sur un enregistrement simulé de 20 s contenant 150 événements, les sorties AMPA et GABA avec les réglages par défaut sont identiques à celles de la version 2.0.0, avec et sans ligne de base dynamique. Les 27 sorties de l’analyse d’excitabilité sont identiques sur une cellule simulée de 9 sweeps.
 - **Calibration du modèle mixte** : 150 jeux de données simulés sans effet (3 animaux par groupe, 4 mesures par animal). Faux positifs au seuil de 5 % : 12,7 % avec Wald, 4,7 % avec le bootstrap paramétrique (99 tirages par jeu de données).
 
 Ces contrôles reposent sur des données simulées et ne remplacent pas une vérification sur des enregistrements réels du laboratoire, en particulier pour la nouvelle page en cellule entière (valeurs de Rs selon le filtrage et la fréquence d’échantillonnage du montage).
 
 ## Limites connues
+
+- Les pages de plasticité attendent deux fichiers (baseline, post). Un enregistrement unique contenant baseline, induction et post (comme `2023_06_30_0003`) n'est pas encore pris en charge.
+- Le détecteur AMPA cherche le vrai pic dans ±10 ms autour du maximum de corrélation : deux événements très rapprochés peuvent être fusionnés.
 
 - Les détecteurs spontanés traitent le premier canal ; l’intervalle réel entre sweeps n’est pas connu, d’où les intervalles inter-événements laissés vides aux jonctions.
 - Le modèle mixte est gaussien, avec une condition catégorielle et éventuellement un facteur numérique linéaire ; les modèles généralisés, les effets croisés et les plans factoriels arbitraires ne sont pas couverts. Le bootstrap prend de quelques secondes à une ou deux minutes par mesure.

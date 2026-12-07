@@ -61,7 +61,7 @@ with st.expander("ℹ️ **Information Biophysique, Méthodologie & Raccourcis /
         * **AHP (Post-hyperpolarisation) :** Mesurée de manière robuste à l'aide d'une fenêtre glissante de 50 ms après le pic, protégée contre le bruit de crête par une période réfractaire de 3 ms. L'amplitude est calculée relativement au seuil du PA.
         * **Résistance d'entrée ($R_{in}$) :** Déterminée par régression linéaire sur la courbe Courant-Voltage des échelons hyperpolarisants.
         * **Constante de temps membranaire :** deux estimations, le temps pour atteindre 63 % de la réponse (`Tau_ms`, historique) et un ajustement mono-exponentiel (`Tau_fit_ms`, plus robuste au bruit), sur le plus petit échelon hyperpolarisant.
-        * **Fenêtre d’injection :** 100–600 ms par défaut, modifiable dans le menu latéral ; l’application signale si le protocole du fichier diffère.
+        * **Fenêtre d’injection :** lue dans le protocole du fichier (100–600 ms si la commande n’est pas enregistrée), modifiable dans le menu latéral ; l’application signale si la fenêtre choisie diffère du protocole.
         * **Bloc de dépolarisation (*Depolarization Block*) :** Détecté automatiquement si le potentiel stationnaire d'un échelon dépolarisation dépasse le seuil réglable (−45 mV par défaut) et provoque un arrêt de la décharge. Ces traces anormales sont automatiquement écartées des analyses et des fichiers d'exports. **Ne s'applique qu'après avoir atteint la rhéobase.**
         
         👉 **[Aller directement au README complet au bas de la page](#readme-formalise-citation)**
@@ -73,7 +73,7 @@ with st.expander("ℹ️ **Information Biophysique, Méthodologie & Raccourcis /
         * **AHP (After-Hyperpolarization):** Measured robustly using a 50 ms sliding window post-peak, protected against crest noise via a 3 ms refractory period. Amplitude is computed relative to the spike threshold.
         * **Input Resistance ($R_{in}$):** Determined by linear regression on the hyperpolarizing current-voltage relationship steps.
         * **Membrane time constant:** two estimates on the smallest hyperpolarizing step: time to 63% of the response (`Tau_ms`, historical) and a mono-exponential fit (`Tau_fit_ms`, more robust to noise).
-        * **Injection window:** 100–600 ms by default, adjustable in the sidebar; the app warns when the file protocol differs.
+        * **Injection window:** read from the file protocol (100–600 ms if the command is not recorded), adjustable in the sidebar; the app warns when the chosen window differs from the protocol.
         * **Depolarization Block:** Automatically flagged if the steady-state potential during a depolarizing step exceeds the adjustable threshold (−45 mV by default) and causes cessation of firing. These traces are automatically excluded from curves and exports. **Only applies after rheobase is reached.**
         
         👉 **[Jump directly to the comprehensive README at the bottom](#readme-formalise-citation)**
@@ -87,10 +87,28 @@ st.sidebar.header(T["settings"][lang])
 spike_threshold = st.sidebar.number_input(T["spike_th"][lang], value=0.0)
 dvdt_threshold = st.sidebar.number_input(T["dvdt_th"][lang], value=15.0)
 fr = lang == "Français"
+# Default injection window = the step read in the file's command waveform. pClamp places
+# epochs after a holding period of 1/64 of the sweep, so a nominal "100 ms" step often
+# starts later (e.g. 111.7 ms for a 0.75 s sweep); a wrong start biases τ and Rin.
+if uploaded_file is not None:
+    _payload = uploaded_file.getvalue()
+    _identity = digest(_payload)
+    if st.session_state.get("spikes_window_file") != _identity:
+        try:
+            _detected = detect_step_window(session_compute('spike_abf', _identity, lambda: read_abf(_payload)))
+        except Exception:
+            _detected = None
+        if _detected is not None:
+            st.session_state.spikes_win_start = float(round(_detected[0] * 1000, 2))
+            st.session_state.spikes_win_end = float(round(_detected[1] * 1000, 2))
+        st.session_state.spikes_window_file = _identity
 st.sidebar.markdown("**" + ("Fenêtre d’injection (ms)" if fr else "Injection window (ms)") + "**")
+st.sidebar.caption("Lue dans le protocole du fichier quand c’est possible." if fr else "Read from the file protocol when possible.")
 col_w1, col_w2 = st.sidebar.columns(2)
-win_start_ms = col_w1.number_input("Début" if fr else "Start", min_value=1.0, value=100.0, step=10.0, key="spikes_win_start")
-win_end_ms = col_w2.number_input("Fin" if fr else "End", min_value=2.0, value=600.0, step=10.0, key="spikes_win_end")
+if "spikes_win_start" not in st.session_state:
+    st.session_state.spikes_win_start, st.session_state.spikes_win_end = 100.0, 600.0
+win_start_ms = col_w1.number_input("Début" if fr else "Start", min_value=1.0, step=10.0, key="spikes_win_start")
+win_end_ms = col_w2.number_input("Fin" if fr else "End", min_value=2.0, step=10.0, key="spikes_win_end")
 depol_block_mv = st.sidebar.number_input(
     "Seuil du bloc de dépolarisation (mV)" if fr else "Depolarization-block threshold (mV)", value=-45.0, step=1.0,
     help=("Un sweep dépolarisant dont le potentiel stationnaire dépasse ce seuil, après la rhéobase, et dont la décharge s’arrête tôt est exclu."

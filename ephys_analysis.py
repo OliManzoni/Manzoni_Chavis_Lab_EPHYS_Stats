@@ -237,11 +237,15 @@ def analyze_ipsc(abf, dynamic, use_bessel, cutoff, is_outward, threshold,
     best_corr = np.zeros_like(detect_trace)
     decays = [10.0, 20.0, 30.0, 50.0] if is_outward else [2.0, 5.0, 10.0, 15.0]
 
+    t_tmpl = np.arange(0, 30, dt)
     for d in decays:
-        t_tmpl = np.arange(0, 30, dt)
         tmpl = (np.exp(-t_tmpl/d) - np.exp(-t_tmpl/0.5)) 
         tmpl /= np.max(np.abs(tmpl))
         best_corr = np.maximum(best_corr, signal.correlate(detect_trace, tmpl, mode='same'))
+    # With mode='same' the correlation peaks half a template (15 ms) after the event onset.
+    # Shift it so that index n corresponds to an event starting at n.
+    half = len(t_tmpl) // 2
+    best_corr = np.concatenate([best_corr[half:], np.full(half, np.min(best_corr))])
 
     corr_scale = np.std(best_corr)
     if not np.isfinite(corr_scale) or corr_scale == 0:
@@ -249,7 +253,14 @@ def analyze_ipsc(abf, dynamic, use_bessel, cutoff, is_outward, threshold,
     # Classic z-score by default (historical behaviour); the robust median/MAD option
     # matches the AMPA detector and is less inflated by large or frequent events.
     corr_z = robust_z_score(best_corr) if robust_z else (best_corr - np.mean(best_corr)) / corr_scale
-    peaks, _ = signal.find_peaks(corr_z, height=threshold, distance=int(0.005 * fs))
+    onsets, _ = signal.find_peaks(corr_z, height=threshold, distance=int(0.005 * fs))
+    # Event peak = extremum of the filtered trace within 10 ms after the detected onset.
+    search = int(0.010 * fs)
+    peaks = []
+    for onset in onsets:
+        p = onset + int(np.argmax(detect_trace[onset:onset + search])) if onset + 1 < len(detect_trace) else onset
+        if not peaks or p - peaks[-1] > int(0.002 * fs):
+            peaks.append(p)
 
     valid_ev = []
     k_trace = f_data

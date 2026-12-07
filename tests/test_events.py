@@ -67,3 +67,24 @@ def test_all_sweeps_recovers_events_across_sweeps():
     assert all(np.isnan(e['iei']) for e in first_after)
     gaba = analyze_spontaneous('gaba', multi, True, True, 2000, False, 2.5, True, 7., True, 4., True, 1.5)
     assert gaba['sweeps'] == [0, 1, 2, 3] and len(gaba['valid_ev']) > 0
+
+
+def test_gaba_event_time_and_amplitude_at_the_true_peak():
+    """Regression: the correlation used to peak 15 ms after the event, so amplitudes were read on the decay."""
+    rate, rng = 10000, np.random.default_rng(9)
+    t = np.arange(20 * rate) / rate
+    y = rng.normal(0, 1.5, t.size)
+    peaks = []
+    for onset in np.arange(.5, 19.5, .37):
+        k = t >= onset; tt = t[k] - onset
+        shape = np.exp(-tt / .015) - np.exp(-tt / .0005)
+        y[k] -= 40 * shape / shape.max()
+        peaks.append(onset + np.log(.015 / .0005) * .015 * .0005 / (.015 - .0005))
+    abf = FakeABF([y], [np.zeros_like(y)], rate, 'pA', 'mV')
+    r = analyze_ipsc(abf, True, True, 2000, False, 3., True, 10., True, 50., True, 5., robust_z=True)
+    ev = r['valid_ev']
+    assert len(ev) >= .9 * len(peaks)
+    found = np.array([e['time'] for e in ev])
+    offsets = np.array([np.min(np.abs(found - p)) for p in peaks])
+    assert np.median(offsets) < .001
+    assert np.median([e['amp'] for e in ev]) == pytest.approx(40, rel=.1)

@@ -217,8 +217,31 @@ def fepsp_slope(t, signal, peak_idx, low=0.2, high=0.8):
     return float(slope)
 
 
+def slope_window(t, signal, peak_win, low=0.2, high=0.8):
+    """Times (s) where the rising phase crosses ``low`` and ``high`` of the peak.
+
+    Applied to the mean baseline response (polarity-corrected), it fixes once the window in
+    which every sweep's slope is then fitted, as with fixed cursors in Clampfit or WinLTP.
+    Returns None when no rising phase is found.
+    """
+    idx = np.flatnonzero(_window(t, *peak_win))
+    k = idx[int(np.argmax(signal[idx]))]
+    amp = signal[k]
+    if not np.isfinite(amp) or amp <= 0:
+        return None
+    i = k
+    while i > 0 and signal[i - 1] > low * amp:
+        i -= 1
+    j = i
+    while j < k and signal[j] < high * amp:
+        j += 1
+    if j - i < 1:
+        return None
+    return float(t[i]), float(t[j])
+
+
 def fepsp_measure(t, response, zero_win, peak_win, *, negative=True, slope_range=(0.2, 0.8),
-                  raw=None, fv_win=None):
+                  raw=None, fv_win=None, slope_win=None):
     """fEPSP amplitude, area (mV·s), 20–80 % slope (mV/ms) and optional fibre-volley amplitude.
 
     ``response`` is the trace used for the synaptic measures (CNQX-subtracted on the fEPSP
@@ -231,8 +254,13 @@ def fepsp_measure(t, response, zero_win, peak_win, *, negative=True, slope_range
     signal = sign * (response - np.mean(response[zero]))
     idx = np.flatnonzero(_window(t, *peak_win))
     k = idx[int(np.argmax(signal[idx]))]
+    if slope_win is not None:
+        in_win = (t >= slope_win[0]) & (t <= slope_win[1])
+        slope = float(np.polyfit(t[in_win] * 1000.0, signal[in_win], 1)[0]) if in_win.sum() >= 2 else np.nan
+    else:
+        slope = fepsp_slope(t, signal, k, *slope_range)
     out = dict(Amp_raw=float(signal[k]), Charge_raw=_trapezoid(signal[idx], t[idx]),
-               Slope_raw=fepsp_slope(t, signal, k, *slope_range),
+               Slope_raw=slope,
                Peak_latency_ms=float((t[k] - peak_win[0]) * 1000.0))
     if fv_win is not None:
         source = response if raw is None else raw
@@ -276,23 +304,36 @@ def analyze_fepsp_pair(t, base_sweeps, post_sweeps, cnqx_idx, *, zero_win, peak_
     ``cnqx_idx`` are the post-file sweeps averaged as CNQX template; ``post_idx`` the post
     sweeps measured (default: every sweep before the first CNQX sweep); ``base_idx`` the
     baseline sweeps measured (default: all).
+
+    The 20–80 % slope window is located once on the mean baseline response, then the slope
+    of every sweep is fitted in that fixed window (``course.attrs['slope_window_s']``). On
+    small or noisy field potentials this is far more stable than locating the 20 and 80 %
+    levels sweep by sweep.
     """
     n = min(len(t), min(len(s) for s in list(base_sweeps) + list(post_sweeps)))
     t = np.asarray(t[:n], float)
     cnqx = np.mean([post_sweeps[i][:n] for i in cnqx_idx], axis=0)
     if post_idx is None:
         post_idx = range(0, min(cnqx_idx))
+    if base_idx is None:
+        base_idx = range(len(base_sweeps))
+    sign = -1.0 if negative else 1.0
+    zero = _window(t, *zero_win)
+    mean_base = np.mean([sign * (np.asarray(base_sweeps[i][:n], float) - cnqx) for i in base_idx], axis=0)
+    mean_base = mean_base - mean_base[zero].mean()
+    s_win = slope_window(t, mean_base, peak_win, *slope_range)
     def rows(sweeps, indices):
         out = []
         for i in indices:
             raw = np.asarray(sweeps[i][:n], float)
             out.append(dict(Sweep=int(i), **fepsp_measure(t, raw - cnqx, zero_win, peak_win, negative=negative,
-                                                          slope_range=slope_range, raw=raw, fv_win=fv_win)))
+                                                          slope_range=slope_range, raw=raw, fv_win=fv_win,
+                                                          slope_win=s_win)))
         return out
-    if base_idx is None:
-        base_idx = range(len(base_sweeps))
-    return build_time_course(rows(base_sweeps, base_idx), rows(post_sweeps, post_idx),
-                             sweep_interval_s, induction_min), cnqx
+    course = build_time_course(rows(base_sweeps, base_idx), rows(post_sweeps, post_idx),
+                               sweep_interval_s, induction_min)
+    course.attrs['slope_window_s'] = s_win
+    return course, cnqx
 
 
 def summarize_fepsp(df, measures, norm_window, late_window, refs):
@@ -335,3 +376,52 @@ def population_time_course(df, measure, bin_min, unit='Animal_ID'):
     from scipy import stats
     summary['CI95_halfwidth'] = stats.t.ppf(.975, summary.N - 1) * summary.SEM
     return units, summary
+
+
+def detect_cnqx_washin(t, post_sweeps, zero_win, peak_win, *, negative=True, n_template=5, fraction=0.5):
+    """Index of the first post sweep affected by the CNQX wash-in, or None.
+
+    The last ``n_template`` sweeps serve as the blocked reference. The synaptic charge of
+    each post sweep (after subtracting that reference) is smoothed with a 5-sweep running
+    median; the wash-in starts after the last sweep whose charge is still at least
+    ``fraction`` of the median charge of the first 60 % of the post recording. A few
+    sweeps before that point should be left out of the analysis as a safety margin.
+    """
+    n = min(len(t), min(len(s) for s in post_sweeps))
+    t = np.asarray(t[:n], float)
+    if len(post_sweeps) < n_template + 10:
+        return None
+    template = np.mean([s[:n] for s in post_sweeps[-n_template:]], axis=0)
+    zero, idx = _window(t, *zero_win), np.flatnonzero(_window(t, *peak_win))
+    sign = -1.0 if negative else 1.0
+    charges = []
+    for s in post_sweeps:
+        y = sign * (np.asarray(s[:n], float) - template)
+        y = y - y[zero].mean()
+        charges.append(_trapezoid(y[idx], t[idx]))
+    smooth = pd.Series(charges).rolling(5, center=True, min_periods=1).median().to_numpy()
+    reference = np.median(smooth[:max(5, int(.6 * len(smooth)))])
+    if not np.isfinite(reference) or reference <= 0:
+        return None
+    above = np.flatnonzero(smooth >= fraction * reference)
+    if above.size == 0:
+        return None
+    onset = int(above[-1]) + 1
+    return onset if onset < len(post_sweeps) - n_template else None
+
+
+def induction_from_timestamps(abf_base, abf_post, sweep_interval_s):
+    """Induction duration (min) implied by the files' start times, or None if implausible.
+
+    With the time convention of these pages (last baseline sweep at 0, first post sweep at
+    induction + one interval), this is the gap between the last baseline sweep and the
+    first post sweep, minus one interval.
+    """
+    try:
+        start_b = abf_base.abfDateTime.timestamp()
+        start_p = abf_post.abfDateTime.timestamp()
+        interval_b = float(getattr(abf_base, 'sweepIntervalSec', 0) or sweep_interval_s)
+    except (AttributeError, TypeError, ValueError, OSError):
+        return None
+    gap_min = (start_p - (start_b + (abf_base.sweepCount - 1) * interval_b)) / 60.0 - sweep_interval_s / 60.0
+    return float(gap_min) if 0 <= gap_min <= 180 else None

@@ -10,7 +10,8 @@ english = language == "English"
 home_title = "Home" if english else "Accueil"
 section_title = "Electrophysiology analyses" if english else "Analyses électrophysiologiques"
 page_titles = {
-    "ltp": "Synaptic plasticity (LTP/LTD)" if english else "Plasticité synaptique (LTP/LTD)",
+    "ltp": "fEPSP plasticity (LTP/LTD)" if english else "Plasticité fEPSP (LTP/LTD)",
+    "wc_ltp": "Whole-cell EPSC plasticity" if english else "Plasticité EPSC (cellule entière)",
     "spikes": "Action potentials & excitability" if english else "Potentiels d'action et excitabilité",
     "ampa": "Spontaneous AMPA events" if english else "Événements spontanés AMPA",
     "gaba": "Spontaneous GABA events" if english else "Événements spontanés GABA",
@@ -23,6 +24,7 @@ pages = {
     home_title: [st.Page("home.py", title=home_title, icon="🏠", default=True)],
     section_title: [
         st.Page("1_📊_LTP_LTD.py", title=page_titles["ltp"], icon="📊"),
+        st.Page("8_🔬_Whole_Cell_EPSC_Plasticity.py", title=page_titles["wc_ltp"], icon="🔬"),
         st.Page("2_⚡_Spike_Analysis.py", title=page_titles["spikes"], icon="⚡"),
         st.Page("3_🟢_sEPSC_AMPA.py", title=page_titles["ampa"], icon="🟢"),
         st.Page("4_🟣_sIPSC_GABA.py", title=page_titles["gaba"], icon="🟣"),

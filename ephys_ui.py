@@ -13,14 +13,18 @@ def session_compute(namespace, signature, compute):
     return st.session_state[key][1]
 
 
+def _tr(fr, en):
+    return en if st.session_state.get('global_language', 'Français') == 'English' else fr
+
+
 def show_figure(fig, *, key):
     import matplotlib.pyplot as plt
     st.pyplot(fig)
-    with st.expander('Exporter la figure'):
+    with st.expander(_tr('Exporter la figure', 'Export figure')):
         fmt = st.selectbox('Format', ['pdf', 'svg', 'png'], key=key+'_format')
         data = io.BytesIO()
         fig.savefig(data, format=fmt, dpi=300, bbox_inches='tight')
-        st.download_button('Télécharger la figure', data.getvalue(), file_name=key+'.'+fmt,
+        st.download_button(_tr('Télécharger la figure', 'Download figure'), data.getvalue(), file_name=key+'.'+fmt,
                            mime={'pdf':'application/pdf','svg':'image/svg+xml','png':'image/png'}[fmt], key=key+'_download')
     plt.close(fig)
 
@@ -30,8 +34,8 @@ def logo_path():
 
 
 def recording_metadata(prefix, filename):
-    with st.expander('Identifiants pour les statistiques et les exports'):
-        condition = st.text_input('Condition', 'Groupe 1', key=prefix+'_condition')
+    with st.expander(_tr('Identifiants pour les statistiques et les exports', 'Identifiers for statistics and exports')):
+        condition = st.text_input('Condition', _tr('Groupe 1', 'Group 1'), key=prefix+'_condition')
         animal = st.text_input('Animal_ID', '', key=prefix+'_animal')
         cell = st.text_input('Cell_ID', Path(filename).stem, key=prefix+'_cell_'+filename)
     return {'Condition':condition, 'Animal_ID':animal, 'Cell_ID':cell, 'Source_File':filename}
@@ -39,6 +43,6 @@ def recording_metadata(prefix, filename):
 
 def export_parameters(settings, *, key):
     import json
-    st.download_button('Télécharger les paramètres de cette analyse',
+    st.download_button(_tr('Télécharger les paramètres de cette analyse', 'Download the settings of this analysis'),
                        json.dumps(settings, ensure_ascii=False, indent=2, default=str),
                        key+'_parameters.json', mime='application/json', key=key+'_parameters')

@@ -1,4 +1,4 @@
-from ephys_analysis import analyze_epsc
+from ephys_analysis import analyze_epsc, analyze_spontaneous
 from ephys_ui import recording_metadata, export_parameters
 from ephys_ui import show_figure, logo_path as get_logo_path
 from ephys_analysis import read_abf
@@ -16,7 +16,7 @@ import pandas as pd
 try:
     import pyabf
 except ImportError:
-    st.error("Le module pyabf n'est pas installé. Exécutez : pip install pyabf")
+    st.error("Le module pyabf n'est pas installé / pyabf is not installed: pip install pyabf")
 
 # --- CONFIGURATION ---
 
@@ -148,7 +148,7 @@ st.divider()
 # INTERCEPTION DU FICHIER (Pour synchroniser Nyquist et purger le cache)
 # =========================================================================
 file = st.file_uploader(T["up_btn"], type=["abf"])
-st.caption("Analyse du premier sweep et du premier canal. Les exports des traces suivent la fenêtre de zoom affichée.")
+st.caption("Premier canal ; tous les sweeps sont analysés par défaut (réglable dans le menu latéral). Les exports des traces suivent la fenêtre de zoom affichée." if lang == "Français" else "First channel; all sweeps are analyzed by default (adjustable in the sidebar). Trace exports follow the displayed zoom window.")
 
 if file:
     metadata = recording_metadata('ampa', file.name)
@@ -163,7 +163,7 @@ if file:
             st.session_state.ampa_x_end = min(2.0, abf_init.sweepX[-1])
             st.session_state.ampa_analysis_results = None
         except Exception as exc:
-            st.error(f'Fichier ABF illisible : {exc}')
+            st.error((f'Fichier ABF illisible : {exc}') if lang == 'Français' else (f'Unreadable ABF file: {exc}'))
             st.session_state.ampa_current_file_digest = None
             st.stop()
 
@@ -188,6 +188,14 @@ use_amp_filter = st.sidebar.checkbox(T["filt_amp"], value=True)
 amp_limit = st.sidebar.number_input(T["min_amp"], min_value=0.0, value=10.0, step=1.0)
 use_rise_filter = st.sidebar.checkbox(T["filt_rise"], value=True)
 rise_limit = st.sidebar.number_input(T["max_rise"], value=4.0, step=0.1)
+second_pass_factor = st.sidebar.number_input(
+    "Facteur d’amplitude 2e passe" if lang == "Français" else "Second-pass amplitude factor",
+    min_value=0.1, max_value=2.0, value=0.75, step=0.05,
+    help=("La 2e passe mesure l’amplitude par ajustement du gabarit moyen, plus faible qu’un pic ponctuel bruité ; "
+          "son seuil vaut ce facteur × l’amplitude minimale (0,75 par défaut, valeur historique)."
+          if lang == "Français" else
+          "Pass 2 measures amplitude by fitting the mean template, which is smaller than a noisy single-point peak; "
+          "its limit is this factor × the minimum amplitude (0.75 by default, historical value)."))
 
 st.sidebar.header(T["sb_4"])
 # Amplitude agrandie au cas où pour les très gros sEPSC
@@ -196,15 +204,15 @@ auto_z = st.sidebar.checkbox(T["autoz"], value=True)
 
 st.sidebar.markdown(T["nav"])
 col_b1, col_b2 = st.sidebar.columns(2)
-col_b1.button(T["left"], on_click=scroll_left, use_container_width=True)
-col_b2.button(T["right"], on_click=scroll_right, use_container_width=True)
+col_b1.button(T["left"], on_click=scroll_left, width="stretch")
+col_b2.button(T["right"], on_click=scroll_right, width="stretch")
 col_x1, col_x2 = st.sidebar.columns(2)
 col_x1.number_input(T["start"], step=0.1, key="ampa_x_start")
 col_x2.number_input(T["end"], step=0.1, key="ampa_x_end")
 
 # SÉCURITÉ 2 : Empêcher le crash Matplotlib si l'utilisateur inverse le Start et le End
 if st.session_state.ampa_x_start >= st.session_state.ampa_x_end:
-    st.error("Le début doit précéder la fin de la fenêtre.")
+    st.error(('Le début doit précéder la fin de la fenêtre.' if lang == 'Français' else 'Start must precede the end of the window.'))
     st.stop()
 x_zoom = (st.session_state.ampa_x_start, st.session_state.ampa_x_end)
 
@@ -214,29 +222,45 @@ export_container = st.container()
 # TRAITEMENT ALGORITHMIQUE SÉCURISÉ EN CACHE (Ne s'exécute pas au zoom Y)
 # =========================================================================
 if file:
+
+    _abf_for_sweeps = session_compute('ampa_abf', current_file_digest, lambda: read_abf(file_bytes))
+    if _abf_for_sweeps.sweepCount > 1:
+        _fr = lang == "Français"
+        all_sweeps = st.sidebar.radio(
+            "Sweeps analysés" if _fr else "Analyzed sweeps",
+            [("Tous" if _fr else "All") + f" ({_abf_for_sweeps.sweepCount})", "Premier seulement" if _fr else "First only"],
+            help=("Les sweeps sont mis bout à bout, chacun centré sur sa médiane ; les événements à moins de 20 ms d’une jonction "
+                  "sont écartés et la durée utilisée pour la fréquence exclut ces marges." if _fr else
+                  "Sweeps are joined end to end, each centred on its median; events within 20 ms of a junction are discarded "
+                  "and the duration used for frequency excludes these margins.")).startswith(("Tous", "All"))
+    else:
+        all_sweeps = False
     current_analysis_params = {
         'file_name': file.name, 'baseline_mode': baseline_mode, 'use_bessel': use_bessel,
         'cutoff': st.session_state.ampa_cutoff_val, 'threshold': threshold, 
         'use_amp_filter': use_amp_filter, 'amp_limit': amp_limit, 
-        'use_rise_filter': use_rise_filter, 'rise_limit': rise_limit
+        'use_rise_filter': use_rise_filter, 'rise_limit': rise_limit,
+        'second_pass_factor': second_pass_factor, 'all_sweeps': all_sweeps
     }
     
     need_recomputation = (st.session_state.ampa_analysis_results is None or 
                           st.session_state.ampa_last_analysis_params != current_analysis_params)
 
     if need_recomputation:
-        with st.spinner("Analyse et détection itérative en cours..."):
+        with st.spinner(('Analyse et détection itérative en cours...' if lang == 'Français' else 'Iterative detection in progress...')):
             st.session_state.ampa_analysis_results = None
             try:
                 abf = session_compute('ampa_abf', current_file_digest, lambda: read_abf(file_bytes))
-                computed = analyze_epsc(abf, baseline_mode == T['dyn'], use_bessel, cutoff, threshold,
-                                        use_amp_filter, amp_limit, use_rise_filter, rise_limit)
+                computed = analyze_spontaneous('ampa', abf, baseline_mode == T['dyn'], use_bessel, cutoff, threshold,
+                                               use_amp_filter, amp_limit, use_rise_filter, rise_limit,
+                                               second_pass_factor=second_pass_factor,
+                                               sweeps='all' if all_sweeps else [0])
                 computed['msg'] = T['msg_p2'].format(len(computed['valid_ev_base']),len(computed['valid_ev_iter'])) if computed['has_waveforms'] else T['err_p1']
                 st.session_state.ampa_analysis_results = computed
                 st.session_state.ampa_last_analysis_params = current_analysis_params
 
             except Exception as e:
-                st.error(f"Error during analysis: {e}")
+                st.error((f'Erreur pendant l’analyse : {e}') if lang == 'Français' else (f'Error during analysis: {e}'))
 
 
     # =========================================================================
@@ -288,19 +312,19 @@ if file:
             st.error(res['msg'])
 
         if res['has_waveforms'] and not res['valid_ev_iter']:
-            st.info('Aucun événement retenu en seconde passe avec ces paramètres.')
+            st.info(('Aucun événement retenu en seconde passe avec ces paramètres.' if lang == 'Français' else 'No event retained in the second pass with these settings.'))
             empty_summary = pd.DataFrame([dict(metadata, Frequency_Hz=0., N_Events=0, Mean_Amplitude_pA=np.nan, Mean_Charge_fC=np.nan, Mean_Rise_ms=np.nan)])
-            st.download_button('Exporter le résumé par cellule', empty_summary.to_csv(index=False), file.name+'_Summary.csv')
-            export_parameters(dict(metadata=metadata, sha256=current_file_digest, analysis=current_analysis_params, sweep=0), key='ampa')
+            st.download_button(('Exporter le résumé par cellule' if lang == 'Français' else 'Export the per-cell summary'), empty_summary.to_csv(index=False), file.name+'_Summary.csv')
+            export_parameters(dict(metadata=metadata, sha256=current_file_digest, analysis=current_analysis_params, sweeps=res['sweeps']), key='ampa')
         if len(res['valid_ev_iter']) > 0:
             df_iter = pd.DataFrame(res['valid_ev_iter'])
             st.divider()
             
-            duration_s = len(res['times']) / res['fs']
+            duration_s = res['duration_s']
             freq_hz = len(df_iter) / duration_s if duration_s > 0 else np.nan
-            export_parameters(dict(metadata=metadata, sha256=current_file_digest, analysis=current_analysis_params, sweep=0, duration_s=duration_s), key='ampa')
+            export_parameters(dict(metadata=metadata, sha256=current_file_digest, analysis=current_analysis_params, sweeps=res['sweeps'], duration_s=duration_s), key='ampa')
             summary = pd.DataFrame([dict(metadata, Frequency_Hz=freq_hz, N_Events=len(df_iter), Mean_Amplitude_pA=df_iter.amp_scaled.mean(), Mean_Charge_fC=df_iter.charge_scaled.mean(), Mean_Rise_ms=df_iter.rise.mean())])
-            st.download_button('Exporter le résumé par cellule', summary.to_csv(index=False), file.name+'_Summary.csv')
+            st.download_button(('Exporter le résumé par cellule' if lang == 'Français' else 'Export the per-cell summary'), summary.to_csv(index=False), file.name+'_Summary.csv')
             st.subheader(f"{T['stat_glob']} | n={len(df_iter)}")
             
             c1, c2, c3, c4 = st.columns(4)

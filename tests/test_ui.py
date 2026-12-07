@@ -15,8 +15,13 @@ root=Path({str(ROOT)!r})
 page={page!r}
 uploads=[SimpleNamespace(name=n,getvalue=lambda p=p:p) for n,p in {payloads!r}]
 old, old_dg=st.file_uploader, DeltaGenerator.file_uploader
-st.file_uploader=lambda *a,**kw: uploads if kw.get('accept_multiple_files') else uploads[0]
-DeltaGenerator.file_uploader=lambda self,*a,**kw: uploads if kw.get('accept_multiple_files') else uploads[0]
+calls=[0]
+def single():
+    # Successive single-file uploaders receive successive files (e.g. baseline then post).
+    calls[0]+=1
+    return uploads[min(calls[0]-1, len(uploads)-1)]
+st.file_uploader=lambda *a,**kw: uploads if kw.get('accept_multiple_files') else single()
+DeltaGenerator.file_uploader=lambda self,*a,**kw: uploads if kw.get('accept_multiple_files') else single()
 try:
     exec(compile((root/page).read_text(),str(root/page),'exec'),dict(__file__=str(root/page),__name__='__main__'))
 finally:
@@ -43,7 +48,7 @@ def test_statistics_compute_then_changes_invalidate_results():
     assert not app.exception
     assert not app.error
     assert len(app.get('download_button'))==1
-    method=next(e for e in app.selectbox if e.label=='Plan et méthode')
+    method=next(e for e in app.selectbox if e.label=='Plan et méthode statistique')
     method.set_value('Mann–Whitney — groupes indépendants').run()
     assert not app.exception
     assert len(app.get('download_button'))==0

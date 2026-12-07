@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "Si vous utilisez ce logiciel, merci de le citer comme indiqué ci-dessous. / If you use this software, please cite it as below."
+type: software
+title: "Manzoni–Chavis Lab EPHYS Stats: electrophysiology analysis suite"
+abstract: >-
+  Streamlit application for analysing ABF electrophysiology recordings: fEPSP and
+  whole-cell EPSC plasticity, intrinsic excitability, spontaneous AMPA and GABA events,
+  batch processing, population curves, and statistics that respect independent
+  biological units (including mixed models with parametric-bootstrap inference).
+authors:
+  - family-names: Manzoni
+    given-names: Olivier J.
+version: 2.1.0
+doi: 10.5281/zenodo.19910815
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.19910815
+    description: Concept DOI (all versions)
+repository-code: "https://github.com/OliManzoni/Manzoni_Chavis_Lab_EPHYS_Stats"
+keywords:
+  - electrophysiology
+  - synaptic plasticity
+  - LTP
+  - patch clamp
+  - fEPSP
+  - Streamlit

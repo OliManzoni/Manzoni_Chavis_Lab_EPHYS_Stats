@@ -83,3 +83,53 @@ def test_nested_mixed_model_recovers_known_condition_effect():
     assert len(diag)==len(d)
     assert 'C(condition)[T.B]:x' in c.term.tolist()
     assert np.isfinite(diag.residual).all()
+
+
+def _two_group_lmm_data(effect, n_animals=12, seed=5):
+    rng=np.random.default_rng(seed)
+    rows=[]
+    for animal in range(n_animals):
+        condition='A' if animal<n_animals//2 else 'B'
+        animal_effect=rng.normal(0,.8)
+        for _ in range(4):
+            rows.append((f'm{animal}',condition,10+effect*(condition=='B')+animal_effect+rng.normal(0,.4)))
+    return pd.DataFrame(rows,columns=['animal','condition','value'])
+
+
+def test_parametric_bootstrap_contrast_is_reproducible_and_calibrated():
+    d=_two_group_lmm_data(effect=3.)
+    r1,c1,_,notes=mixed_model(d,'value','condition','animal',bootstrap=99,seed=11)
+    r2,_,_,_=mixed_model(d,'value','condition','animal',bootstrap=99,seed=11)
+    row=r1.iloc[0]
+    assert row.inference.startswith('parametric bootstrap-t')
+    assert row.ci_low < 3 < row.ci_high
+    assert row.p_raw == pytest.approx(1/100)  # every bootstrap |t*| below the observed |t|
+    assert {'p_wald','ci_low_wald','ci_high_wald','bootstrap_valid'} <= set(r1.columns)
+    assert row.estimate == pytest.approx(r1.iloc[0].estimate)
+    pd.testing.assert_frame_equal(r1,r2)
+    assert c1.inference.str.startswith('parametric bootstrap-t').all()
+    assert any('bootstrap' in n.lower() for n in notes)
+
+
+def test_parametric_bootstrap_null_effect_not_significant():
+    d=_two_group_lmm_data(effect=0.,seed=8)
+    r,_,_,_=mixed_model(d,'value','condition','animal',bootstrap=99,seed=3)
+    assert r.p_raw.iloc[0] > .05
+    assert r.ci_low.iloc[0] < 0 < r.ci_high.iloc[0]
+
+
+def test_bootstrap_handles_nested_cells_and_random_slope():
+    rng=np.random.default_rng(21)
+    rows=[]
+    for animal in range(8):
+        condition='A' if animal<4 else 'B'
+        a=rng.normal(0,.5); slope=rng.normal(0,.2)
+        for cell in range(2):
+            c=rng.normal(0,.3)
+            for x in (-1.,0.,1.):
+                rows.append((str(animal),str(cell),condition,x,1+1.5*(condition=='B')+(.5+slope)*x+a+c+rng.normal(0,.2)))
+    d=pd.DataFrame(rows,columns=['animal','cell','condition','current','value'])
+    r,c,_,_=mixed_model(d,'value','condition','animal',nested='cell',x='current',random_slope=True,bootstrap=49,seed=1)
+    assert r.inference.iloc[0].startswith('parametric bootstrap-t')
+    assert np.isfinite(r[['ci_low','ci_high','p_raw']].to_numpy()).all()
+    assert r.bootstrap_valid.iloc[0] >= 25

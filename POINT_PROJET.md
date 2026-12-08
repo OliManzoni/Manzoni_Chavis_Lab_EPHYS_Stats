@@ -1,6 +1,6 @@
 # Point du projet — suite d’électrophysiologie
 
-Mis à jour le 8 décembre 2026. Dernière version archivée : 2.1.0, publiée le 7 décembre 2026 ([DOI 10.5281/zenodo.24930271](https://doi.org/10.5281/zenodo.24930271)) ; elle contient les changements des trois premières séries. Ceux de la quatrième série (8 décembre) sont sur la branche principale et entreront dans la prochaine version. Version précédente : 2.0.0 ([DOI 10.5281/zenodo.23559027](https://doi.org/10.5281/zenodo.23559027)).
+Mis à jour le 8 décembre 2026. Version 2.2.0 (8 décembre 2026) : quatrième série ci-dessous (pharmacologie, enregistrements réels en cellule entière, espagnol et italien) ; son DOI Zenodo est ajouté après publication. Version 2.1.0 (7 décembre 2026, [DOI 10.5281/zenodo.24930271](https://doi.org/10.5281/zenodo.24930271)) : trois premières séries. Version précédente : 2.0.0 ([DOI 10.5281/zenodo.23559027](https://doi.org/10.5281/zenodo.23559027)).
 
 ## Objectif
 

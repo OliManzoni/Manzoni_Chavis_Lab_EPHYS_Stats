@@ -17,6 +17,7 @@ from ephys_plasticity import (detect_test_pulse, measure_sweep, fepsp_measure, s
                               detect_stimuli_in_sweeps, stimulus_present, stimulation_end, default_windows, _window,
                               detect_cnqx_washin)
 from ephys_ui import recording_metadata, session_compute, show_figure
+from ephys_tutorials import render_beginner_guide
 
 PHASE_COLORS = ['#1f77b4', '#d62728', '#ff7f0e', '#9467bd', '#8c564b', '#e377c2', '#17becf', '#bcbd22']
 
@@ -45,6 +46,7 @@ def render(kind):
         "dans l’ordre de leurs heures de début.",
         "Effect of an agonist or antagonist on the evoked response: single application (with or without washout) or cumulative "
         "increasing doses, with a dose-response (Hill) fit. One or several ABF files, joined in the order of their start times."))
+    render_beginner_guide('pharma', lang)
 
     # --- 1. Files --------------------------------------------------------------------------
     st.sidebar.header(tr('📂 1. Fichiers', '📂 1. Files'))

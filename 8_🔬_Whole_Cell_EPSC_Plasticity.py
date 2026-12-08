@@ -380,6 +380,8 @@ with tabs[4]:
 
 **PPR** : amplitude du 2e EPSC / amplitude du 1er, depuis la même ligne de base. La queue du 1er EPSC n’est pas soustraite ; avec un intervalle court, le PPR est légèrement surestimé.
 
+**Canal et stimulation** : le canal du courant est celui qui ne suit pas la commande de potentiel (les étiquettes de Clampex sont parfois fausses : courant nommé « Vm_Scaled » en mV). L’artefact de stimulation est repéré sur la moyenne de la baseline (variation très rapide du courant, hors bords du test pulse) et confirmé sur des sweeps individuels ; les fenêtres par défaut en découlent (zéro : 8 ms avant l’artefact ; pic : de 1,5 ms à 25 ms après). Un sweep sans artefact est considéré comme non stimulé ; à partir de 6 sweeps non stimulés consécutifs, la sélection post s’arrête avant eux.
+
 **Test pulse** : courant de maintien (Ihold) = moyenne des 5 ms précédant l’échelon. Rs = ΔV / ΔI au pic du transitoire capacitif (2 premières ms). Rt = ΔV / ΔI stationnaire (30 % finaux de l’échelon). Rm = Rt − Rs. Avec un filtre analogique ou une fréquence d’échantillonnage basse, le pic du transitoire est atténué et Rs surestimée : comparer Rs au sein d’une cellule, pas entre montages.
 
 **Contrôle de qualité** : la référence de Rs est sa moyenne sur la fenêtre de normalisation. Un sweep dont Rs s’écarte de plus de la tolérance (20 % par défaut) est signalé et peut être exclu. Le résumé indique aussi si Rs reste stable entre la baseline et la fenêtre tardive (`Rs_stable`).
@@ -393,6 +395,8 @@ with tabs[4]:
 **Charge**: integral of the current (zero-referenced, polarity-corrected) over the whole peak window, in pC.
 
 **PPR**: amplitude of EPSC 2 / amplitude of EPSC 1, from the same baseline. The tail of EPSC 1 is not subtracted; at short intervals PPR is slightly overestimated.
+
+**Channel and stimulation**: the current channel is the one that does not follow the voltage command (Clampex labels are sometimes wrong: current named “Vm_Scaled” in mV). The stimulus artifact is found on the mean baseline (very fast current change, away from the test-pulse edges) and confirmed on individual sweeps; default windows follow (zero: 8 ms before the artifact; peak: 1.5 to 25 ms after). A sweep without artifact counts as unstimulated; after 6 consecutive unstimulated sweeps, the post selection ends before them.
 
 **Test pulse**: holding current (Ihold) = mean of the 5 ms before the step. Rs = ΔV / ΔI at the peak of the capacitive transient (first 2 ms). Rt = ΔV / ΔI at steady state (last 30% of the step). Rm = Rt − Rs. Analog filtering or a low sampling rate attenuates the transient peak and overestimates Rs: compare Rs within a cell, not between rigs.
 

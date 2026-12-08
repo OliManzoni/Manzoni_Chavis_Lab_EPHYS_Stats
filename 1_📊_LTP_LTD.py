@@ -5,6 +5,7 @@ from ephys_io import digest
 from ephys_ui import session_compute
 from ephys_plasticity import analyze_fepsp_pair, normalize_columns, bin_columns, detect_cnqx_washin, induction_from_timestamps
 import streamlit as st
+from ephys_i18n import localize, base_language, localize_values
 from ephys_tutorials import render_beginner_guide
 import pyabf
 import matplotlib.pyplot as plt
@@ -23,7 +24,7 @@ if 'extracted_data' not in st.session_state:
 lang = st.session_state.get("global_language", "Français")
 render_beginner_guide("ltp", lang)
 def tr(fr, en):
-    return en if lang == "English" else fr
+    return localize(en, lang) if lang != "Français" else fr
 
 # Translation Dictionary & README Content
 T = {
@@ -183,7 +184,8 @@ Les points sont ensuite regroupés par bins temporels pour lisser le bruit stoch
 > **Une petite astuce :** Ne négligez pas l'inspection visuelle ! Même si l'algorithme est robuste, une trace avec un bruit de fond excessif ou un accès série instable peut fausser votre normalisation. Utilisez les graphiques interactifs pour valider chaque cellule.
 """
     }
-}[lang]
+}[base_language(lang)]
+T = localize_values(T, lang)
 
 # --- EN-TÊTE INSTITUTIONNEL ---
 col_l, col_r = st.columns([2, 5]) 
@@ -297,9 +299,8 @@ if f_base and f_post:
     t_bsl_end = st.sidebar.number_input(T['zero_e'], value=0.100, format="%.3f")
     p_start = st.sidebar.number_input(T['peak_s'], value=0.108, format="%.3f")
     p_end = st.sidebar.number_input(T['peak_e'], value=0.140, format="%.3f")
-    negative = st.sidebar.radio(tr("Polarité du fEPSP", "fEPSP polarity"),
-                                [tr("Négatif (vers le bas)", "Negative (downward)"), tr("Positif (vers le haut)", "Positive (upward)")]
-                                ).startswith(("Négatif", "Negative"))
+    _pol_options = [tr("Négatif (vers le bas)", "Negative (downward)"), tr("Positif (vers le haut)", "Positive (upward)")]
+    negative = st.sidebar.radio(tr("Polarité du fEPSP", "fEPSP polarity"), _pol_options) == _pol_options[0]
     st.sidebar.caption(tr("Pente : régression dans la fenêtre 20–80 % repérée sur la réponse moyenne de baseline, en mV/ms (valeur absolue).",
                           "Slope: regression in the 20–80% window located on the mean baseline response, in mV/ms (absolute value)."))
     use_fv = st.sidebar.checkbox(tr("Mesurer la volée de fibres", "Measure the fibre volley"), value=False,

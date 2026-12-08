@@ -2,6 +2,9 @@
 import io
 from pathlib import Path
 import streamlit as st
+from ephys_i18n import install as _install_i18n
+
+_install_i18n()
 
 
 def session_compute(namespace, signature, compute):
@@ -14,7 +17,8 @@ def session_compute(namespace, signature, compute):
 
 
 def _tr(fr, en):
-    return en if st.session_state.get('global_language', 'Français') == 'English' else fr
+    from ephys_i18n import localize
+    return localize(en) if st.session_state.get('global_language', 'Français') != 'Français' else fr
 
 
 def show_figure(fig, *, key):

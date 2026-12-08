@@ -2,24 +2,28 @@
 
 import streamlit as st
 
+from ephys_i18n import LANGUAGES, install, localize
+
+install()
+
 st.set_page_config(page_title="Chavis-Manzoni Lab — Electrophysiology Suite", page_icon="🧠", layout="wide")
 
-language = st.sidebar.selectbox("🌍 Language / Langue", ["Français", "English"], key="global_language")
-english = language == "English"
+language = st.sidebar.selectbox("🌍 Language / Langue / Idioma / Lingua", LANGUAGES, key="global_language")
+english = language != "Français"
 
-home_title = "Home" if english else "Accueil"
-section_title = "Electrophysiology analyses" if english else "Analyses électrophysiologiques"
+home_title = localize("Home") if english else "Accueil"
+section_title = localize("Electrophysiology analyses") if english else "Analyses électrophysiologiques"
 page_titles = {
-    "ltp": "fEPSP plasticity (LTP/LTD)" if english else "Plasticité fEPSP (LTP/LTD)",
-    "wc_ltp": "Whole-cell EPSC plasticity" if english else "Plasticité EPSC (cellule entière)",
-    "ph_fepsp": "fEPSP pharmacology" if english else "Pharmacologie fEPSP",
-    "ph_wc": "Whole-cell EPSC pharmacology" if english else "Pharmacologie EPSC (cellule entière)",
-    "spikes": "Action potentials & excitability" if english else "Potentiels d'action et excitabilité",
-    "ampa": "Spontaneous AMPA events" if english else "Événements spontanés AMPA",
-    "gaba": "Spontaneous GABA events" if english else "Événements spontanés GABA",
-    "batch": "Batch analysis" if english else "Traitement par lots",
-    "curves": "Population curves" if english else "Courbes de population",
-    "stats": "Statistics & mixed models" if english else "Statistiques et modèles mixtes",
+    "ltp": localize("fEPSP plasticity (LTP/LTD)") if english else "Plasticité fEPSP (LTP/LTD)",
+    "wc_ltp": localize("Whole-cell EPSC plasticity") if english else "Plasticité EPSC (cellule entière)",
+    "ph_fepsp": localize("fEPSP pharmacology") if english else "Pharmacologie fEPSP",
+    "ph_wc": localize("Whole-cell EPSC pharmacology") if english else "Pharmacologie EPSC (cellule entière)",
+    "spikes": localize("Action potentials & excitability") if english else "Potentiels d'action et excitabilité",
+    "ampa": localize("Spontaneous AMPA events") if english else "Événements spontanés AMPA",
+    "gaba": localize("Spontaneous GABA events") if english else "Événements spontanés GABA",
+    "batch": localize("Batch analysis") if english else "Traitement par lots",
+    "curves": localize("Population curves") if english else "Courbes de population",
+    "stats": localize("Statistics & mixed models") if english else "Statistiques et modèles mixtes",
 }
 
 pages = {

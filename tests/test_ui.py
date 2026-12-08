@@ -5,7 +5,7 @@ from streamlit.testing.v1 import AppTest
 ROOT=Path(__file__).resolve().parents[1]
 
 
-def loaded(page, payloads):
+def loaded(page, payloads, language=None):
     script=f'''
 import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
@@ -27,7 +27,10 @@ try:
 finally:
     st.file_uploader, DeltaGenerator.file_uploader=old,old_dg
 '''
-    return AppTest.from_string(script,default_timeout=60).run()
+    app=AppTest.from_string(script,default_timeout=60)
+    if language:
+        app.session_state['global_language']=language
+    return app.run()
 
 
 def test_curve_uploads_and_student_intervals_render():

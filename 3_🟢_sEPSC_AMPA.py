@@ -4,6 +4,7 @@ from ephys_ui import show_figure, logo_path as get_logo_path
 from ephys_analysis import read_abf
 from ephys_ui import session_compute, warn_if_evoked
 import streamlit as st
+from ephys_i18n import base_language, localize_values
 from ephys_tutorials import render_beginner_guide
 import numpy as np
 import matplotlib.pyplot as plt
@@ -132,7 +133,8 @@ T = {
         "export_title": "💾 Data Export (CSV)",
         "export_wait": "CSV download buttons will appear here."
     }
-}[lang]
+}[base_language(lang)]
+T = localize_values(T, lang)
 
 # --- AFFICHAGE EN-TÊTE ---
 col_logo, col_title = st.columns([1, 4])
@@ -304,7 +306,7 @@ if file:
                 t_avg = np.arange(len(res['avg_waveform'])) * res['dt']
                 ax_avg.plot(t_avg, -res['avg_waveform'], color='red', lw=2)
                 ax_avg.set_title(f"n={len(res['valid_ev_base'])}")
-                ax_avg.set_xlabel("Time (ms)" if lang=="English" else "Temps (ms)")
+                ax_avg.set_xlabel("Time (ms)" if lang != "Français" else "Temps (ms)")
                 ax_avg.set_ylabel(T["norm"])
                 ax_avg.grid(True, alpha=0.3)
                 show_figure(fig_avg, key="ampa_2")

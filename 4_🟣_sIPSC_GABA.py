@@ -4,6 +4,7 @@ from ephys_analysis import read_abf, analyze_ipsc, analyze_spontaneous
 from ephys_io import digest
 from ephys_ui import session_compute, warn_if_evoked
 import streamlit as st
+from ephys_i18n import base_language, localize_values
 from ephys_tutorials import render_beginner_guide
 import numpy as np
 import matplotlib.pyplot as plt
@@ -98,7 +99,8 @@ T = {
         "btn_left": "⬅️ Gauche",
         "btn_right": "Droite ➡️"
     }
-}[lang]
+}[base_language(lang)]
+T = localize_values(T, lang)
 
 st.title(T["title"])
 with st.expander("📖 Méthode de détection" if lang == "Français" else "📖 Detection method"):

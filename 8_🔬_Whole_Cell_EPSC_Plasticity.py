@@ -4,6 +4,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
+from ephys_i18n import localize
 from ephys_analysis import read_abf
 from ephys_io import digest, bundle
 from ephys_plasticity import (detect_test_pulse, measure_sweep, build_time_course,
@@ -14,9 +15,9 @@ from ephys_tutorials import render_beginner_guide
 from ephys_ui import recording_metadata, session_compute, show_figure
 
 lang = st.session_state.get("global_language", "Français")
-en = lang == "English"
+en = lang != "Français"
 def tr(fr, english):
-    return english if en else fr
+    return localize(english, lang) if en else fr
 
 render_beginner_guide("wc_ltp", lang)
 st.title(tr("🔬 Plasticité des EPSC en cellule entière", "🔬 Whole-cell EPSC plasticity"))
@@ -153,9 +154,8 @@ if norm_start >= norm_end or late_start >= late_end:
 
 # --- 3. Measurement ---------------------------------------------------------------------
 st.sidebar.header(tr("📏 3. Mesures (s)", "📏 3. Measurements (s)"))
-polarity = st.sidebar.radio(tr("Polarité de l’EPSC", "EPSC polarity"), [tr("Entrant (vers le bas)", "Inward (downward)"),
-                                                                       tr("Sortant (vers le haut)", "Outward (upward)")])
-inward = polarity.startswith(("Entrant", "Inward"))
+_polarities = [tr("Entrant (vers le bas)", "Inward (downward)"), tr("Sortant (vers le haut)", "Outward (upward)")]
+inward = st.sidebar.radio(tr("Polarité de l’EPSC", "EPSC polarity"), _polarities) == _polarities[0]
 length = float(abf_b.sweepLengthSec)
 c9, c10 = st.sidebar.columns(2)
 _aw = auto_windows or dict(zero=(min(.09, length/3), min(.099, length/3+.009)), peak=(min(.1, length/2), min(.13, length/2+.03)),

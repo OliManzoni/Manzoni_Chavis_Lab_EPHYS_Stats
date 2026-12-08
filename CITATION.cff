@@ -19,6 +19,9 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.19910815
     description: Concept DOI (all versions)
+  - type: doi
+    value: 10.5281/zenodo.24983272
+    description: Version 2.2.0
 license: MIT
 repository-code: "https://github.com/OliManzoni/Manzoni_Chavis_Lab_EPHYS_Stats"
 keywords:

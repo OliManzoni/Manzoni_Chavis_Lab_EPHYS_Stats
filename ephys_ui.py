@@ -46,3 +46,22 @@ def export_parameters(settings, *, key):
     st.download_button(_tr('Télécharger les paramètres de cette analyse', 'Download the settings of this analysis'),
                        json.dumps(settings, ensure_ascii=False, indent=2, default=str),
                        key+'_parameters.json', mime='application/json', key=key+'_parameters')
+
+
+def warn_if_evoked(abf, identity, lang):
+    """Show a warning when a file loaded on a spontaneous-event page looks like an evoked recording."""
+    import streamlit as st
+    from ephys_analysis import looks_evoked
+    found = session_compute('evoked_check', identity, lambda: looks_evoked(abf))
+    if found:
+        stim_s, n = found
+        fr = lang == 'Français'
+        st.warning(
+            f"**Ce fichier ressemble à un enregistrement évoqué**, pas à une activité spontanée : ses {n} sweeps ont un "
+            f"artefact de stimulation au même moment ({stim_s*1000:.1f} ms). Les « événements » détectés ici seraient surtout "
+            "les stimulations. Pour des fEPSP, utilisez la page Plasticité synaptique (LTP/LTD) ; pour des EPSC évoqués, "
+            "la page Plasticité des EPSC en cellule entière."
+            if fr else
+            f"**This file looks like an evoked recording**, not spontaneous activity: its {n} sweeps share a stimulus "
+            f"artifact at the same time ({stim_s*1000:.1f} ms). The 'events' detected here would mostly be the stimuli. "
+            "For fEPSPs use the Synaptic plasticity (LTP/LTD) page; for evoked EPSCs, the Whole-cell EPSC plasticity page.")

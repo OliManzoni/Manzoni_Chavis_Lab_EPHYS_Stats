@@ -2,7 +2,7 @@ from ephys_analysis import analyze_epsc, analyze_spontaneous
 from ephys_ui import recording_metadata, export_parameters
 from ephys_ui import show_figure, logo_path as get_logo_path
 from ephys_analysis import read_abf
-from ephys_ui import session_compute
+from ephys_ui import session_compute, warn_if_evoked
 import streamlit as st
 from ephys_tutorials import render_beginner_guide
 import numpy as np
@@ -166,6 +166,7 @@ if file:
             st.error((f'Fichier ABF illisible : {exc}') if lang == 'Français' else (f'Unreadable ABF file: {exc}'))
             st.session_state.ampa_current_file_digest = None
             st.stop()
+    warn_if_evoked(session_compute('ampa_abf', current_file_digest, lambda: read_abf(file_bytes)), current_file_digest, lang)
 
 # --- CONFIGURATION INTERFACE SIDEBAR ---
 st.sidebar.header(T["sb_1"])
@@ -310,6 +311,15 @@ if file:
                 plt.close(fig_avg)
         else:
             st.error(res['msg'])
+            # Show the recording anyway, so that it can be inspected even when nothing is detected.
+            if res.get('times') is not None and res.get('f_data') is not None:
+                visible = (res['times'] >= x_zoom[0]) & (res['times'] <= x_zoom[1])
+                fig_raw, ax_raw = plt.subplots(figsize=(10, 3.5))
+                ax_raw.plot(res['times'][visible], res['f_data'][visible], color='black', lw=0.5)
+                ax_raw.set_xlim(x_zoom); ax_raw.set_ylim(y_zoom)
+                ax_raw.set_xlabel('Temps (s)' if lang == 'Français' else 'Time (s)'); ax_raw.set_ylabel('Amplitude (pA)')
+                st.subheader(T["viz_tr"])
+                show_figure(fig_raw, key="ampa_raw")
 
         if res['has_waveforms'] and not res['valid_ev_iter']:
             st.info(('Aucun événement retenu en seconde passe avec ces paramètres.' if lang == 'Français' else 'No event retained in the second pass with these settings.'))

@@ -51,3 +51,17 @@ def test_stimulus_loss_is_located():
     assert stimulation_end(present) == 24
     assert stimulation_end([True] * 30) is None
     assert stimulation_end([True, False, True] * 10) is None
+
+
+def test_evoked_file_is_recognized_on_spontaneous_pages(tmp_path):
+    import pyabf
+    from ephys_analysis import looks_evoked
+    evoked = np.array([sweep(seed=k)[1] for k in range(12)], dtype=np.float32)
+    quiet = np.array([np.random.default_rng(k).normal(0, 3, 5000) for k in range(12)], dtype=np.float32)
+    found = {}
+    for name, data in (('evoked', evoked), ('quiet', quiet)):
+        path = tmp_path / f'{name}.abf'
+        pyabf.abfWriter.writeABF1(data, str(path), sampleRateHz=FS, units='pA')
+        found[name] = looks_evoked(pyabf.ABF(str(path)))
+    assert found['quiet'] is None
+    assert found['evoked'] is not None and abs(found['evoked'][0] - .0156) < .3 and found['evoked'][1] == 12

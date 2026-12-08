@@ -7,7 +7,9 @@ import streamlit as st
 from ephys_analysis import read_abf
 from ephys_io import digest, bundle
 from ephys_plasticity import (detect_test_pulse, measure_sweep, build_time_course,
-                              normalize_and_flag, bin_time_course, cell_summary)
+                              normalize_and_flag, bin_time_course, cell_summary, guess_current_channel,
+                              detect_stimuli, stimulus_present, stimulation_end, default_windows,
+                              induction_from_timestamps)
 from ephys_tutorials import render_beginner_guide
 from ephys_ui import recording_metadata, session_compute, show_figure
 
@@ -44,36 +46,101 @@ except Exception as exc:
     st.error(tr(f"Lecture ABF impossible : {exc}", f"Could not read ABF: {exc}"))
     st.stop()
 
+def command_of(abf, sweep=0):
+    """Command waveform (mV): the DAC paired with the first channel unless another one varies."""
+    for ch in range(abf.channelCount):
+        abf.setSweep(sweep, channel=ch)
+        command = np.asarray(abf.sweepC, float)
+        if abf.sweepUnitsC == "mV" and np.ptp(command) > 0:
+            return command
+    abf.setSweep(sweep, channel=0)
+    return np.asarray(abf.sweepC, float) if abf.sweepUnitsC == "mV" and np.any(abf.sweepC) else None
+
+
+n_channels = min(abf_b.channelCount, abf_p.channelCount)
+channels_0 = []
+for ch in range(n_channels):
+    abf_b.setSweep(0, channel=ch)
+    channels_0.append(np.asarray(abf_b.sweepY, float))
+guessed = guess_current_channel(channels_0, command_of(abf_b)) if n_channels > 1 else None
 channel = 0
-if max(abf_b.channelCount, abf_p.channelCount) > 1:
-    channel = st.sidebar.number_input(tr("Canal d’enregistrement", "Recording channel"), 0,
-                                      min(abf_b.channelCount, abf_p.channelCount)-1, 0)
-for abf, label in ((abf_b, "baseline"), (abf_p, "post")):
-    abf.setSweep(0, channel=channel)
-    if abf.sweepUnitsY not in ("pA", "nA"):
-        st.error(tr(f"Fichier {label} : courant attendu en pA ou nA (unité lue : {abf.sweepUnitsY}). Cette page analyse le voltage-clamp.",
-                    f"{label} file: current expected in pA or nA (read: {abf.sweepUnitsY}). This page analyzes voltage clamp."))
+if n_channels > 1:
+    names = [f"{ch} — {abf_b.adcNames[ch]} [{abf_b.adcUnits[ch]}]" for ch in range(n_channels)]
+    channel = st.sidebar.selectbox(tr("Canal du courant", "Current channel"), range(n_channels), index=guessed or 0,
+                                   format_func=lambda ch: names[ch],
+                                   help=tr("Proposé automatiquement : le canal qui ne suit pas la commande de potentiel.",
+                                           "Suggested automatically: the channel that does not follow the voltage command."))
+abf_b.setSweep(0, channel=channel)
+unit = abf_b.sweepUnitsY
+force_current = False
+if unit not in ("pA", "nA"):
+    likely_current = guessed == channel
+    force_current = st.sidebar.checkbox(
+        tr(f"Ce canal est un courant en pA (étiquette « {unit} » erronée dans Clampex)",
+           f"This channel is a current in pA (“{unit}” label wrong in Clampex)"),
+        value=likely_current)
+    if likely_current:
+        st.warning(tr(f"Le canal {channel} est étiqueté « {abf_b.adcNames[channel]} » en {unit}, mais il ne suit pas la commande de potentiel : "
+                      "c’est très probablement le courant, mal étiqueté dans Clampex. Il est traité comme un courant en pA (case à décocher dans le menu si ce n’est pas le cas).",
+                      f"Channel {channel} is labeled “{abf_b.adcNames[channel]}” in {unit}, but it does not follow the voltage command: "
+                      "it is most likely the current, mislabeled in Clampex. It is treated as a current in pA (untick the box in the sidebar if not)."))
+    if not force_current:
+        st.error(tr(f"Courant attendu en pA ou nA (unité lue : {unit}). Choisissez le canal du courant ou cochez la case si l’étiquette est fausse.",
+                    f"Current expected in pA or nA (read: {unit}). Choose the current channel, or tick the box if the label is wrong."))
         st.stop()
 
 
 def sweep_arrays(abf, sweep):
     abf.setSweep(sweep, channel=channel)
-    scale = 1000.0 if abf.sweepUnitsY == "nA" else 1.0
-    command = np.asarray(abf.sweepC, float) if abf.sweepUnitsC == "mV" else None
-    return np.asarray(abf.sweepX, float), np.asarray(abf.sweepY, float) * scale, command
+    scale = 1000.0 if abf.sweepUnitsY == "nA" and not force_current else 1.0
+    current = np.asarray(abf.sweepY, float) * scale
+    return np.asarray(abf.sweepX, float), current, command_of(abf, sweep)
+
+
+def mean_raw(abf, sweeps):
+    traces = [sweep_arrays(abf, s)[1] for s in sweeps]
+    n = min(len(x) for x in traces)
+    return np.asarray(abf.sweepX, float)[:n], np.mean([x[:n] for x in traces], axis=0)
+
+
+# Stimulus artifacts, detected on the mean baseline trace, set the default windows.
+_t0, _i0, _cmd0 = sweep_arrays(abf_b, 0)
+_tp0 = detect_test_pulse(_t0, _cmd0) if _cmd0 is not None else None
+_exclude = [(_tp0[0] - .001, _tp0[0] + .003), (_tp0[1] - .001, _tp0[1] + .003)] if _tp0 else []
+stimuli = session_compute("wc_stimuli", f"{id_b}-{channel}-{force_current}",
+                          lambda: detect_stimuli(*mean_raw(abf_b, range(abf_b.sweepCount)), exclude=_exclude))
+auto_windows = default_windows(stimuli, float(abf_b.sweepLengthSec))
 
 
 # --- 2. Protocol ------------------------------------------------------------------------
 st.sidebar.header(tr("⏳ 2. Protocole", "⏳ 2. Protocol"))
 default_interval = float(getattr(abf_b, "sweepIntervalSec", 0) or 0) or 10.0
 sweep_interval = st.sidebar.number_input(tr("Intervalle entre sweeps (s)", "Sweep interval (s)"), min_value=0.1, value=default_interval)
-induction_min = st.sidebar.number_input(tr("Durée de l’induction (min)", "Induction duration (min)"), min_value=0.0, value=5.0)
+_induction = induction_from_timestamps(abf_b, abf_p, sweep_interval)
+induction_min = st.sidebar.number_input(tr("Durée de l’induction (min)", "Induction duration (min)"), min_value=0.0,
+                                        value=round(_induction, 2) if _induction is not None else 5.0,
+                                        help=tr("Proposée d’après l’heure de début des deux fichiers (fin de la baseline → début du post).",
+                                                "Suggested from the start times of the two files (end of baseline → start of post).")
+                                        if _induction is not None else None)
 c1, c2 = st.sidebar.columns(2)
 b_first = c1.number_input(tr("Baseline : 1er sweep", "Baseline: first sweep"), 0, abf_b.sweepCount-1, 0)
 b_last = c2.number_input(tr("Baseline : dernier", "Baseline: last"), 0, abf_b.sweepCount-1, abf_b.sweepCount-1)
 c3, c4 = st.sidebar.columns(2)
 p_first = c3.number_input(tr("Post : 1er sweep", "Post: first sweep"), 0, abf_p.sweepCount-1, 0)
-p_last = c4.number_input(tr("Post : dernier", "Post: last"), 0, abf_p.sweepCount-1, abf_p.sweepCount-1)
+stim_end = None
+if stimuli:
+    _zero_q = auto_windows["zero"]
+    def _present(abf):
+        return [stimulus_present(*sweep_arrays(abf, s)[:2], stimuli[0], _zero_q) for s in range(abf.sweepCount)]
+    post_present = session_compute("wc_post_stim", f"{id_p}-{channel}-{force_current}-{stimuli[0]}", lambda: _present(abf_p))
+    stim_end = stimulation_end(post_present)
+p_last = c4.number_input(tr("Post : dernier", "Post: last"), 0, abf_p.sweepCount-1,
+                         stim_end if stim_end is not None and stim_end >= 0 else abf_p.sweepCount-1)
+if stim_end is not None:
+    st.warning(tr(f"Plus d’artefact de stimulation à partir du sweep {stim_end+1} du post ({abf_p.sweepCount-stim_end-1} sweeps sans stimulation) : "
+                  f"la stimulation s’est probablement arrêtée. Le post est coupé au sweep {stim_end} (modifiable dans le menu).",
+                  f"No stimulus artifact from post sweep {stim_end+1} on ({abf_p.sweepCount-stim_end-1} unstimulated sweeps): "
+                  f"stimulation probably stopped. The post selection ends at sweep {stim_end} (editable in the sidebar)."))
 if b_first > b_last or p_first > p_last:
     st.error(tr("Sélection de sweeps inversée.", "Sweep selection is reversed."))
     st.stop()
@@ -97,20 +164,26 @@ polarity = st.sidebar.radio(tr("Polarité de l’EPSC", "EPSC polarity"), [tr("E
 inward = polarity.startswith(("Entrant", "Inward"))
 length = float(abf_b.sweepLengthSec)
 c9, c10 = st.sidebar.columns(2)
-zero_win = (c9.number_input(tr("Zéro : début", "Zero: start"), value=min(.09, length/3), format="%.4f"),
-            c10.number_input(tr("Zéro : fin", "Zero: end"), value=min(.099, length/3+.009), format="%.4f"))
+_aw = auto_windows or dict(zero=(min(.09, length/3), min(.099, length/3+.009)), peak=(min(.1, length/2), min(.13, length/2+.03)),
+                           peak2=None)
+if auto_windows:
+    st.sidebar.caption(tr("Stimulation détectée à " + ", ".join(f"{x*1000:.1f}" for x in stimuli) + " ms : fenêtres placées automatiquement.",
+                          "Stimulation detected at " + ", ".join(f"{x*1000:.1f}" for x in stimuli) + " ms: windows placed automatically."))
+zero_win = (c9.number_input(tr("Zéro : début", "Zero: start"), value=round(_aw["zero"][0], 4), format="%.4f"),
+            c10.number_input(tr("Zéro : fin", "Zero: end"), value=round(_aw["zero"][1], 4), format="%.4f"))
 c11, c12 = st.sidebar.columns(2)
-peak_win = (c11.number_input(tr("Pic : début", "Peak: start"), value=min(.1, length/2), format="%.4f"),
-            c12.number_input(tr("Pic : fin", "Peak: end"), value=min(.13, length/2+.03), format="%.4f"))
+peak_win = (c11.number_input(tr("Pic : début", "Peak: start"), value=round(_aw["peak"][0], 4), format="%.4f"),
+            c12.number_input(tr("Pic : fin", "Peak: end"), value=round(_aw["peak"][1], 4), format="%.4f"))
 peak_avg_ms = st.sidebar.number_input(tr("Moyenne autour du pic (± ms)", "Average around the peak (± ms)"),
                                       min_value=0.0, value=0.2, step=0.1,
                                       help=tr("0 = valeur du seul point extrême.", "0 = single extreme sample."))
-use_ppr = st.sidebar.checkbox(tr("Paires de pulses (PPR)", "Paired pulses (PPR)"), value=False)
+use_ppr = st.sidebar.checkbox(tr("Paires de pulses (PPR)", "Paired pulses (PPR)"), value=bool(_aw["peak2"]))
 ppr_win = None
 if use_ppr:
     c13, c14 = st.sidebar.columns(2)
-    ppr_win = (c13.number_input(tr("Pic 2 : début", "Peak 2: start"), value=min(.15, length*.6), format="%.4f"),
-               c14.number_input(tr("Pic 2 : fin", "Peak 2: end"), value=min(.18, length*.6+.03), format="%.4f"))
+    _p2 = _aw["peak2"] or (min(.15, length*.6), min(.18, length*.6+.03))
+    ppr_win = (c13.number_input(tr("Pic 2 : début", "Peak 2: start"), value=round(_p2[0], 4), format="%.4f"),
+               c14.number_input(tr("Pic 2 : fin", "Peak 2: end"), value=round(_p2[1], 4), format="%.4f"))
     st.sidebar.caption(tr("PPR = amplitude 2 / amplitude 1, mesurées depuis la même ligne de base ; la décroissance du 1er EPSC n’est pas soustraite.",
                           "PPR = amplitude 2 / amplitude 1, both from the same baseline; the decay of the first EPSC is not subtracted."))
 
@@ -140,7 +213,7 @@ for a, b, name in [zero_win+(tr("zéro", "zero"),), peak_win+(tr("pic", "peak"),
         st.stop()
 
 # --- Measurements -----------------------------------------------------------------------
-settings = dict(baseline_sha256=id_b, post_sha256=id_p, channel=int(channel), sweep_interval_s=sweep_interval,
+settings = dict(baseline_sha256=id_b, post_sha256=id_p, channel=int(channel), channel_forced_pA=bool(force_current), sweep_interval_s=sweep_interval,
                 induction_min=induction_min, baseline_sweeps=[int(b_first), int(b_last)], post_sweeps=[int(p_first), int(p_last)],
                 normalization_min=[norm_start, norm_end], late_window_min=[late_start, late_end], bin_min=bin_min,
                 inward=inward, zero_window_s=list(zero_win), peak_window_s=list(peak_win), peak_average_ms=peak_avg_ms,
@@ -217,6 +290,35 @@ with tabs[0]:
     show_figure(fig, key="wc_ltp_traces")
     st.caption(tr("Traces moyennes, alignées sur la fenêtre zéro. Vérifiez que la fenêtre du pic contient l’EPSC entier et exclut l’artefact de stimulation.",
                   "Mean traces aligned on the zero window. Check that the peak window contains the whole EPSC and excludes the stimulus artifact."))
+
+    st.markdown(tr("**Sweep par sweep**", "**Sweep by sweep**"))
+    v1, v2 = st.columns([1, 3])
+    phase_v = v1.radio(tr("Fichier", "File"), ["Baseline", "Post"], horizontal=True, key="wc_view_phase")
+    abf_v = abf_b if phase_v == "Baseline" else abf_p
+    sweep_v = v2.slider("Sweep", 0, abf_v.sweepCount - 1, 0, key=f"wc_view_sweep_{phase_v}")
+    t_v, i_v, _ = sweep_arrays(abf_v, sweep_v)
+    zmask = (t_v >= zero_win[0]) & (t_v <= zero_win[1])
+    i_v = i_v - (i_v[zmask].mean() if zmask.any() else 0)
+    row = course[(course.Phase == ("baseline" if phase_v == "Baseline" else "post")) & (course.Sweep == sweep_v)]
+    fig_v, ax_v = plt.subplots(figsize=(12, 3.5))
+    ax_v.plot(t_v, i_v, color="black", lw=.8)
+    ax_v.axvspan(*zero_win, color="gray", alpha=.15)
+    ax_v.axvspan(*peak_win, color="purple", alpha=.12)
+    if ppr_win: ax_v.axvspan(*ppr_win, color="orange", alpha=.12)
+    if test_pulse: ax_v.axvspan(*test_pulse[:2], color="green", alpha=.08)
+    ax_v.axhline(0, color="black", lw=.6)
+    ax_v.set(xlim=x_zoom, xlabel=tr("Temps (s)", "Time (s)"), ylabel="pA")
+    finite = i_v[(t_v >= x_zoom[0]) & (t_v <= x_zoom[1])]
+    if finite.size:
+        lo, hi = np.percentile(finite, [0.5, 99.5]); pad = .15 * (hi - lo or 1)
+        ax_v.set_ylim(lo - pad, hi + pad)
+    if row.empty:
+        ax_v.set_title(tr("Sweep hors de la sélection analysée", "Sweep outside the analyzed selection"), color="gray")
+    else:
+        r = row.iloc[0]
+        ax_v.set_title(f"{tr('Amplitude', 'Amplitude')} {r.Amp_raw:.1f} pA" + (f" · PPR {r.PPR:.2f}" if ppr_win and np.isfinite(r.PPR) else "")
+                       + (f" · Rs {r.Rs_MOhm:.1f} MΩ" if "Rs_MOhm" in r and np.isfinite(r.Rs_MOhm) else "") + ("" if r.Included else tr(" · exclu", " · excluded")))
+    show_figure(fig_v, key="wc_ltp_sweep")
 
 with tabs[1]:
     panels = [("Amp_raw", tr("Amplitude (pA)", "Amplitude (pA)"))]

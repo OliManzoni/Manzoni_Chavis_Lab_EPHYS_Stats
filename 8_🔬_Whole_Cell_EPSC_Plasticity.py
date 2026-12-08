@@ -8,7 +8,7 @@ from ephys_analysis import read_abf
 from ephys_io import digest, bundle
 from ephys_plasticity import (detect_test_pulse, measure_sweep, build_time_course,
                               normalize_and_flag, bin_time_course, cell_summary, guess_current_channel,
-                              detect_stimuli, stimulus_present, stimulation_end, default_windows,
+                              detect_stimuli_in_sweeps, stimulus_present, stimulation_end, default_windows,
                               induction_from_timestamps)
 from ephys_tutorials import render_beginner_guide
 from ephys_ui import recording_metadata, session_compute, show_figure
@@ -97,18 +97,12 @@ def sweep_arrays(abf, sweep):
     return np.asarray(abf.sweepX, float), current, command_of(abf, sweep)
 
 
-def mean_raw(abf, sweeps):
-    traces = [sweep_arrays(abf, s)[1] for s in sweeps]
-    n = min(len(x) for x in traces)
-    return np.asarray(abf.sweepX, float)[:n], np.mean([x[:n] for x in traces], axis=0)
-
-
 # Stimulus artifacts, detected on the mean baseline trace, set the default windows.
 _t0, _i0, _cmd0 = sweep_arrays(abf_b, 0)
 _tp0 = detect_test_pulse(_t0, _cmd0) if _cmd0 is not None else None
 _exclude = [(_tp0[0] - .001, _tp0[0] + .003), (_tp0[1] - .001, _tp0[1] + .003)] if _tp0 else []
 stimuli = session_compute("wc_stimuli", f"{id_b}-{channel}-{force_current}",
-                          lambda: detect_stimuli(*mean_raw(abf_b, range(abf_b.sweepCount)), exclude=_exclude))
+                          lambda: detect_stimuli_in_sweeps(_t0, [sweep_arrays(abf_b, s)[1] for s in range(abf_b.sweepCount)], exclude=_exclude))
 auto_windows = default_windows(stimuli, float(abf_b.sweepLengthSec))
 
 

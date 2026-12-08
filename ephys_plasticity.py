@@ -544,3 +544,28 @@ def default_windows(stimuli, sweep_length, zero_ms=8.0, artifact_ms=1.5, epsc_ms
         second = (s2 + artifact_ms / 1000, min(sweep_length, s2 + epsc_ms / 1000))
     peak = (s1 + artifact_ms / 1000, min(sweep_length, peak_end))
     return dict(zero=zero, peak=peak, peak2=second)
+
+
+def detect_stimuli_in_sweeps(t, sweeps, exclude=(), fraction=0.6, max_check=12):
+    """Stimulus artifacts found on the mean of ``sweeps`` and confirmed on individual sweeps.
+
+    Averaging removes noise, so on the mean trace a fast synaptic onset can pass for an
+    artifact; a real artifact stands out of the noise in single sweeps too. A candidate is kept
+    when it is present in at least ``fraction`` of up to ``max_check`` sweeps.
+    """
+    sweeps = [np.asarray(s, float) for s in sweeps]
+    if not sweeps:
+        return []
+    n = min(len(t), min(len(s) for s in sweeps))
+    t = np.asarray(t, float)[:n]
+    mean = np.mean([s[:n] for s in sweeps], axis=0)
+    picks = np.linspace(0, len(sweeps) - 1, min(max_check, len(sweeps))).astype(int)
+    kept = []
+    for s0 in detect_stimuli(t, mean, exclude=exclude):
+        quiet = (max(0.0, s0 - 0.009), max(0.0, s0 - 0.001))
+        if quiet[1] - quiet[0] < 0.003:
+            continue
+        hits = sum(stimulus_present(t, sweeps[i][:n], s0, quiet) for i in picks)
+        if hits >= fraction * len(picks):
+            kept.append(s0)
+    return kept

@@ -425,3 +425,147 @@ def induction_from_timestamps(abf_base, abf_post, sweep_interval_s):
         return None
     gap_min = (start_p - (start_b + (abf_base.sweepCount - 1) * interval_b)) / 60.0 - sweep_interval_s / 60.0
     return float(gap_min) if 0 <= gap_min <= 180 else None
+
+
+# --- Recording checks for real-world files -----------------------------------------------
+
+def command_likeness(signal, command):
+    """Median |signal − command|: near 0 when a channel records the clamp potential itself.
+
+    Clampex channel names and units are sometimes mislabeled (e.g. the current channel called
+    "Vm_Scaled" in mV). A channel that follows the command to within a few mV is the voltage
+    monitor; the current channel departs from it by tens of units.
+    """
+    signal, command = np.asarray(signal, float), np.asarray(command, float)
+    n = min(signal.size, command.size)
+    return float(np.median(np.abs(signal[:n] - command[:n]))) if n else np.inf
+
+
+def guess_current_channel(channels, command, tolerance=5.0):
+    """Index of the channel that does not follow the command (the current), or None if ambiguous.
+
+    channels: list of 1-D arrays (one sweep per channel). Returns None when no channel, or more than
+    one channel, departs from the command by more than ``tolerance``.
+    """
+    if command is None:
+        return None
+    scores = [command_likeness(c, command) for c in channels]
+    candidates = [i for i, s in enumerate(scores) if s > tolerance]
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def _robust_sd(x):
+    x = np.asarray(x, float)
+    mad = np.median(np.abs(x - np.median(x)))
+    return 1.4826 * mad if mad > 0 else (np.std(x) or 1e-12)
+
+
+def detect_stimuli(t, trace, exclude=(), z=40.0, min_separation_s=0.005, max_count=4):
+    """Times (s) of stimulus artifacts in a (mean) sweep: very fast current transients.
+
+    The first derivative is compared with its robust spread; samples above ``z`` robust SDs,
+    outside the ``exclude`` intervals (e.g. test-pulse edges), are grouped and the onset of each
+    group is returned, earliest first. When the command is unknown, the two edges of a voltage
+    step are recognized and dropped: they have opposite directions and shift the holding current
+    by opposite, nearly equal amounts, whereas stimulus artifacts share one direction.
+    """
+    t, trace = np.asarray(t, float), np.asarray(trace, float)
+    if t.size < 10:
+        return []
+    d = np.diff(trace)
+    score = (np.abs(d) - np.median(np.abs(d))) / _robust_sd(np.abs(d))
+    hits = np.flatnonzero(score > z)
+    groups = []
+    for idx in hits:
+        x = t[idx]
+        if any(a <= x <= b for a, b in exclude):
+            continue
+        if groups and x - t[groups[-1][-1]] < min_separation_s:
+            groups[-1].append(idx)
+            continue
+        groups.append([idx])
+    dt = t[1] - t[0]
+
+    def level(i0, a_ms, b_ms):
+        a, b = i0 + int(a_ms / 1000 / dt), i0 + int(b_ms / 1000 / dt)
+        a, b = max(0, min(a, trace.size - 1)), max(0, min(b, trace.size))
+        return trace[a:b].mean() if b > a else np.nan
+
+    info = []
+    for g in groups:
+        i0 = g[0]
+        sign = np.sign(d[g[np.argmax(np.abs(d[g]))]])
+        shift = level(i0, 15, 25) - level(i0, -5, -0.5)
+        info.append((t[i0], sign, shift))
+    keep = [True] * len(info)
+    for k in range(len(info) - 1):
+        (_, s1, l1), (_, s2, l2) = info[k], info[k + 1]
+        big = max(abs(l1), abs(l2))
+        if s1 != s2 and np.isfinite(big) and big > 0 and l1 * l2 < 0 and abs(l1 + l2) < 0.3 * big:
+            keep[k] = keep[k + 1] = False
+    return [float(x) for (x, _, _), ok in zip(info, keep) if ok][:max_count]
+
+
+def stimulus_present(t, current, stim_time, zero_win, ratio=8.0, half_width_s=0.001):
+    """True if the sweep shows the stimulus artifact at ``stim_time`` (fast transient above noise)."""
+    t, current = np.asarray(t, float), np.asarray(current, float)
+    near = (t >= stim_time - half_width_s) & (t <= stim_time + 2 * half_width_s)
+    quiet = (t >= zero_win[0]) & (t <= zero_win[1])
+    if near.sum() < 2 or quiet.sum() < 3:
+        return True
+    d_near = np.abs(np.diff(current[near])).max()
+    noise = _robust_sd(np.diff(current[quiet]))
+    return bool(d_near > ratio * max(noise, 1e-12))
+
+
+def stimulation_end(present, run=6):
+    """Index of the last stimulated sweep before ``run`` consecutive unstimulated sweeps, or None.
+
+    Returns None when stimulation never stops for ``run`` sweeps in a row.
+    """
+    present = list(present)
+    for i in range(len(present) - run + 1):
+        if not any(present[i:i + run]):
+            return i - 1
+    return None
+
+
+def default_windows(stimuli, sweep_length, zero_ms=8.0, artifact_ms=1.5, epsc_ms=25.0):
+    """Zero, peak and (if two stimuli) second-peak windows placed around detected stimuli."""
+    if not stimuli:
+        return None
+    s1 = stimuli[0]
+    zero = (max(0.0, s1 - (zero_ms + 0.5) / 1000), max(0.0, s1 - 0.0005))
+    peak_end = s1 + epsc_ms / 1000
+    second = None
+    if len(stimuli) > 1:
+        s2 = stimuli[1]
+        peak_end = min(peak_end, s2 - 0.0005)
+        second = (s2 + artifact_ms / 1000, min(sweep_length, s2 + epsc_ms / 1000))
+    peak = (s1 + artifact_ms / 1000, min(sweep_length, peak_end))
+    return dict(zero=zero, peak=peak, peak2=second)
+
+
+def detect_stimuli_in_sweeps(t, sweeps, exclude=(), fraction=0.6, max_check=12):
+    """Stimulus artifacts found on the mean of ``sweeps`` and confirmed on individual sweeps.
+
+    Averaging removes noise, so on the mean trace a fast synaptic onset can pass for an
+    artifact; a real artifact stands out of the noise in single sweeps too. A candidate is kept
+    when it is present in at least ``fraction`` of up to ``max_check`` sweeps.
+    """
+    sweeps = [np.asarray(s, float) for s in sweeps]
+    if not sweeps:
+        return []
+    n = min(len(t), min(len(s) for s in sweeps))
+    t = np.asarray(t, float)[:n]
+    mean = np.mean([s[:n] for s in sweeps], axis=0)
+    picks = np.linspace(0, len(sweeps) - 1, min(max_check, len(sweeps))).astype(int)
+    kept = []
+    for s0 in detect_stimuli(t, mean, exclude=exclude):
+        quiet = (max(0.0, s0 - 0.009), max(0.0, s0 - 0.001))
+        if quiet[1] - quiet[0] < 0.003:
+            continue
+        hits = sum(stimulus_present(t, sweeps[i][:n], s0, quiet) for i in picks)
+        if hits >= fraction * len(picks):
+            kept.append(s0)
+    return kept

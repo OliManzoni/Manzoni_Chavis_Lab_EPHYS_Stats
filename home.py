@@ -14,6 +14,7 @@ if english:
     st.markdown(
         "- **Synaptic plasticity (LTP/LTD):** fEPSP charge, amplitude, 20–80% slope and fibre volley, time normalization, and sweep-level exports.\n"
         "- **Whole-cell EPSC plasticity:** evoked EPSC amplitude, charge and PPR in voltage clamp, with access-resistance and holding-current monitoring.\n"
+        "- **Pharmacology (fEPSP and whole cell):** effect of an agonist or antagonist, single application with washout or cumulative increasing doses with a dose-response curve (EC50/IC50).\n"
         "- **Action potentials and excitability:** intrinsic properties, f-I and I-V curves.\n"
         "- **Spontaneous AMPA / GABA events:** event detection and export.\n"
         "- **Batch analysis:** process multiple ABF files or plasticity recording pairs, summarize by cell, and review the processing log.\n"
@@ -33,6 +34,7 @@ else:
     st.markdown(
         "- **Plasticité synaptique (LTP/LTD)** : charge, amplitude, pente 20–80 % et volée de fibres du fEPSP, normalisation temporelle et export par sweep.\n"
         "- **Plasticité des EPSC en cellule entière** : amplitude, charge et PPR des EPSC évoqués en voltage-clamp, avec suivi de la résistance d’accès et du courant de maintien.\n"
+        "- **Pharmacologie (fEPSP et cellule entière)** : effet d’un agoniste ou d’un antagoniste, application unique avec lavage ou doses cumulées croissantes avec courbe dose-réponse (EC50/IC50).\n"
         "- **Potentiels d’action et excitabilité** : propriétés intrinsèques, courbes f-I et I-V.\n"
         "- **Événements spontanés AMPA / GABA** : détection et export des événements.\n"
         "- **Traitement par lots** : analyse de plusieurs fichiers ABF ou de paires d’enregistrements de plasticité, résumé par cellule et journal de traitement.\n"

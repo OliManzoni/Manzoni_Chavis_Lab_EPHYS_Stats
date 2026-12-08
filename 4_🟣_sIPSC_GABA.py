@@ -2,7 +2,7 @@ from ephys_ui import recording_metadata, export_parameters
 from ephys_ui import show_figure, logo_path as get_logo_path
 from ephys_analysis import read_abf, analyze_ipsc, analyze_spontaneous
 from ephys_io import digest
-from ephys_ui import session_compute
+from ephys_ui import session_compute, warn_if_evoked
 import streamlit as st
 from ephys_tutorials import render_beginner_guide
 import numpy as np
@@ -134,6 +134,7 @@ if file:
         st.session_state.gaba_fs_nyquist = abf.dataRate / 2
         st.session_state.gaba_x_start = 0.0
         st.session_state.gaba_x_end = min(2.0, abf.sweepX[-1])
+    warn_if_evoked(abf, identity, lang)
 st.caption('Premier canal ; tous les sweeps sont analysés par défaut (réglable dans le menu latéral). Les exports des traces suivent la fenêtre de zoom affichée.' if lang == 'Français' else 'First channel; all sweeps are analyzed by default (adjustable in the sidebar). Trace exports follow the displayed zoom window.')
 
 # --- SIDEBAR ---

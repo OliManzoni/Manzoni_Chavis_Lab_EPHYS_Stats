@@ -505,3 +505,24 @@ def analyze_spontaneous(kind, abf, *args, sweeps='all', guard_ms=20.0, **kwargs)
     result.update(sweeps=sweep_list, junctions_s=(junctions / fs).tolist(),
                   duration_s=(n_points - excluded) / fs)
     return result
+
+
+def looks_evoked(abf, max_sweeps=30, fraction=0.8):
+    """Why an ABF file looks like an evoked recording rather than spontaneous activity, or None.
+
+    Sign used: several sweeps share a stimulus artifact at the same time (detected on the mean
+    sweep and present in most of them). Channel units are not used, because Clampex labels are
+    often wrong (a current channel called "Vm_Scaled" in mV). Returns ``(time_s, n_sweeps)`` or None.
+    """
+    from ephys_plasticity import detect_stimuli_in_sweeps
+    if abf.sweepCount < 3:
+        return None
+    traces = []
+    for s in range(min(abf.sweepCount, max_sweeps)):
+        abf.setSweep(s)
+        traces.append(np.asarray(abf.sweepY, float))
+    stimuli = detect_stimuli_in_sweeps(np.asarray(abf.sweepX, float), traces, fraction=fraction)
+    if not stimuli:
+        return None
+    s0 = stimuli[0]
+    return (s0, abf.sweepCount)

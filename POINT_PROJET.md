@@ -1,6 +1,6 @@
 # Point du projet — suite d’électrophysiologie
 
-Mis à jour le 7 décembre 2026. Dernière version archivée : 2.1.0, publiée le 7 décembre 2026 ([DOI 10.5281/zenodo.24930271](https://doi.org/10.5281/zenodo.24930271)) ; elle contient tous les changements décrits plus bas. Version précédente : 2.0.0 ([DOI 10.5281/zenodo.23559027](https://doi.org/10.5281/zenodo.23559027)).
+Mis à jour le 8 décembre 2026. Dernière version archivée : 2.1.0, publiée le 7 décembre 2026 ([DOI 10.5281/zenodo.24930271](https://doi.org/10.5281/zenodo.24930271)) ; elle contient les changements des trois premières séries. Ceux de la quatrième série (8 décembre) sont sur la branche principale et entreront dans la prochaine version. Version précédente : 2.0.0 ([DOI 10.5281/zenodo.23559027](https://doi.org/10.5281/zenodo.23559027)).
 
 ## Objectif
 
@@ -12,15 +12,29 @@ Fournir aux membres du laboratoire et aux étudiants une application Streamlit u
 | --- | --- | --- | --- |
 | Plasticité fEPSP | `1_📊_LTP_LTD.py` | 2 ABF (baseline, post avec CNQX) | pente 20–80 %, amplitude, charge, volée de fibres ; normalisation, bins, CSV par sweep |
 | Plasticité EPSC en cellule entière | `8_🔬_Whole_Cell_EPSC_Plasticity.py` | 2 ABF voltage-clamp (baseline, post) | amplitude, charge, PPR, Rs, Rm, Ihold par sweep ; résumé par cellule |
+| Pharmacologie fEPSP / cellule entière | `10_💊_Pharmacology_fEPSP.py`, `9_💊_Pharmacology_WC.py` | 1 ou plusieurs ABF (baseline, application(s), lavage) | effet à l’état stable par concentration (% baseline), variation de Ihold, ajustement de Hill (EC50/IC50) ; résumé par cellule et par concentration |
 | Excitabilité | `2_⚡_Spike_Analysis.py` | 1 ABF current-clamp | Vrest, Rin, τm, rhéobase, propriétés du PA, courbes f-I / I-V |
 | sEPSC AMPA / sIPSC GABA | `3_…`, `4_…` | 1 ABF (tous les sweeps, 1er canal) | événements retenus, fréquence, amplitude, cinétique, charge |
 | Lots | `5_📦_Batch_Analysis.py` | plusieurs ABF, ou paires baseline/post pour la plasticité | résumé par cellule, détails, journal, ZIP |
 | Courbes de population | `6_📈_Averaged_Curves.py` | CSV `_Sweeps` d’excitabilité ou de plasticité | courbes f-I / I-V et cinétiques normalisées ; moyennes par cellule puis animal, SEM ou IC 95 % |
 | Statistiques | `7_⚖️_Statistical_Comparison.py` | CSV longs ou groupes de fichiers | contrastes, tailles d’effet, IC, corrections, modèle mixte, diagnostics |
 
-Les calculs sont séparés de l’interface : `ephys_analysis.py` (excitabilité, événements), `ephys_plasticity.py` (fEPSP, cellule entière, moyennes de population), `plasticity_pages.py` (interfaces de lots et de population pour la plasticité), `ephys_stats.py` (statistiques), `ephys_io.py` (lecture des tables, archives).
+Les calculs sont séparés de l’interface : `ephys_analysis.py` (excitabilité, événements), `ephys_plasticity.py` (fEPSP, cellule entière, moyennes de population), `plasticity_pages.py` (interfaces de lots et de population pour la plasticité), `ephys_pharmacology.py` et `pharmacology_pages.py` (pharmacologie), `ephys_stats.py` (statistiques), `ephys_io.py` (lecture des tables, archives).
 
 ## Changements de cette version
+
+**Quatrième série (8 décembre) : pharmacologie, et essai sur une LTD en cellule entière**
+
+Enregistrement réel du 30 novembre 2026 : baseline de 20 min (test pulse de −2 mV, paires de pulses à 50 ms), tétanos à 10 Hz pendant 60 s, faux départ d’un second tétanos, post de 53 min.
+
+- **Canaux mal étiquetés** : le courant était enregistré sur un canal nommé « Vm_Scaled » en mV, et le potentiel sur un canal en pA. La page refusait le fichier. Le canal du courant est maintenant reconnu comme celui qui ne suit pas la commande, et son unité peut être forcée (cochée d’office dans ce cas, avec un avertissement). La commande est lue sur le convertisseur qui varie.
+- **Stimulation arrêtée** : plus aucun artefact de stimulation à partir du sweep 96 du post (37 min sans stimulation). Sur tout le fichier, l’amplitude tardive tombait à 2 %. Les sweeps non stimulés sont détectés et la sélection post s’arrête avant eux.
+- **Fenêtres** : l’artefact de stimulation est détecté sur la baseline (265,7 et 315,7 ms ici) et confirmé sur des sweeps individuels (sur la trace moyenne, le début rapide d’un EPSC pouvait passer pour un artefact) ; les fenêtres zéro, pic et second pic, et le PPR, en découlent. Sans commande enregistrée, les deux bords du test pulse sont reconnus et ignorés.
+- **Durée d’induction** préremplie d’après les heures des fichiers (16,4 min ici) ; vue sweep par sweep dans l’onglet Inspection.
+- **Résultat** : EPSC de 137 pA en fin de baseline ; environ 50 % de la baseline entre 16 et 28 min après l’induction (charge 49 %), PPR inchangé (1,45 → 1,51), Rs de 10,2 à 11,7 MΩ (+15 %).
+- **Événements spontanés** : une baseline fEPSP chargée sur la page sEPSC donnait une « détection réussie » de 335 artefacts de stimulation. Un fichier évoqué est maintenant signalé (artefact au même moment dans chaque sweep ; les unités ne sont pas utilisées, car souvent mal étiquetées) ; sur les 20 fichiers disponibles, le classement évoqué / spontané est correct. La trace sEPSC s’affiche même si la détection échoue.
+- **Nouvelles pages de pharmacologie** (fEPSP et cellule entière) : application unique avec ou sans lavage, ou doses cumulées croissantes ; un ou plusieurs fichiers mis bout à bout ; effet à l’état stable, variation de Ihold, ajustement de Hill. Contrôle : sur la paire fEPSP A traitée comme une application (avec la référence CNQX et l’arrivée proposée), la charge tardive vaut 73 %, comme sur la page LTP/LTD (74 %).
+
 
 **Troisième série (7 décembre) : essai sur des enregistrements réels du laboratoire**
 
@@ -69,15 +83,16 @@ Quatorze fichiers ont été passés dans la suite : quatre paires fEPSP baseline
 
 ## Contrôles réalisés
 
-- **47 tests automatisés** réussis avec statsmodels 0.14.6 et 0.15.0, et avec Streamlit 1.50 et 1.68 : accords avec SciPy, appariement, unités indépendantes, familles de comparaisons, modèle mixte imbriqué, bootstrap (reproductibilité, absence d’effet, structure imbriquée avec pente aléatoire), excitabilité sur une cellule passive simulée (τ, Rin, fenêtre lue dans la commande), détecteurs AMPA/GABA, mesures de cellule entière (amplitude, PPR, Rs, Rt, Rm, Ihold, signalement de Rs) exécution complète des pages fEPSP et cellule entière sur des fichiers ABF, pente 20–80 % (rampe linéaire connue, volée de fibres, polarité positive, bruit, échantillonnage à 2 kHz), analyse multi-sweeps (même nombre d’événements et même fréquence qu’un enregistrement continu), lots de plasticité et moyennes de population (pondération égale des animaux).
+- **58 tests automatisés** réussis (dont, depuis le 8 décembre : canaux mal étiquetés, détection et perte de la stimulation, reconnaissance d’un fichier évoqué, pharmacologie de bout en bout et ajustement de Hill) avec statsmodels 0.14.6 et 0.15.0, et avec Streamlit 1.50 et 1.68 : accords avec SciPy, appariement, unités indépendantes, familles de comparaisons, modèle mixte imbriqué, bootstrap (reproductibilité, absence d’effet, structure imbriquée avec pente aléatoire), excitabilité sur une cellule passive simulée (τ, Rin, fenêtre lue dans la commande), détecteurs AMPA/GABA, mesures de cellule entière (amplitude, PPR, Rs, Rt, Rm, Ihold, signalement de Rs) exécution complète des pages fEPSP et cellule entière sur des fichiers ABF, pente 20–80 % (rampe linéaire connue, volée de fibres, polarité positive, bruit, échantillonnage à 2 kHz), analyse multi-sweeps (même nombre d’événements et même fréquence qu’un enregistrement continu), lots de plasticité et moyennes de population (pondération égale des animaux).
 - **Non-régression** : sur un enregistrement simulé de 20 s contenant 150 événements, les sorties AMPA et GABA avec les réglages par défaut sont identiques à celles de la version 2.0.0, avec et sans ligne de base dynamique. Les 27 sorties de l’analyse d’excitabilité sont identiques sur une cellule simulée de 9 sweeps.
 - **Calibration du modèle mixte** : 150 jeux de données simulés sans effet (3 animaux par groupe, 4 mesures par animal). Faux positifs au seuil de 5 % : 12,7 % avec Wald, 4,7 % avec le bootstrap paramétrique (99 tirages par jeu de données).
 
-Ces contrôles reposent sur des données simulées et ne remplacent pas une vérification sur des enregistrements réels du laboratoire, en particulier pour la nouvelle page en cellule entière (valeurs de Rs selon le filtrage et la fréquence d’échantillonnage du montage).
+Ces contrôles reposent sur des données simulées. La page en cellule entière a depuis été essayée sur un enregistrement réel (voir la quatrième série) ; les pages de pharmacologie n’ont pas encore été essayées sur une vraie application de molécule.
 
 ## Limites connues
 
-- Les pages de plasticité attendent deux fichiers (baseline, post). Un enregistrement unique contenant baseline, induction et post (comme `2023_06_30_0003`) n'est pas encore pris en charge.
+- Les pages de plasticité attendent deux fichiers (baseline, post). Les pages de pharmacologie acceptent un enregistrement unique ou plusieurs fichiers.
+- Pharmacologie : les concentrations doivent être strictement croissantes ; l’effet de chaque dose est mesuré sur la fin de son palier, sans correction d’une éventuelle dérive.
 - Le détecteur AMPA cherche le vrai pic dans ±10 ms autour du maximum de corrélation : deux événements très rapprochés peuvent être fusionnés.
 
 - Les détecteurs spontanés traitent le premier canal ; l’intervalle réel entre sweeps n’est pas connu, d’où les intervalles inter-événements laissés vides aux jonctions.
@@ -87,5 +102,6 @@ Ces contrôles reposent sur des données simulées et ne remplacent pas une vér
 
 ## Prochaines étapes possibles
 
-- Vérification de la page cellule entière sur un enregistrement réel, et comparaison des mesures avec une mesure manuelle (Clampfit) sur quelques cellules.
+- Comparaison des mesures en cellule entière avec une mesure manuelle (Clampfit) sur quelques cellules.
+- Essai des pages de pharmacologie sur une vraie application (unique, puis doses cumulées).
 - Prise en charge des enregistrements de plasticité contenus dans un seul fichier.

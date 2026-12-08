@@ -10,7 +10,7 @@ Questa applicazione Streamlit riunisce analisi elettrofisiologiche per il labora
 
 [Français](#français) · [English](#english) · [Español](#español) · [Italiano](#italiano)
 
-**Archive Zenodo / Zenodo archive**: version 2.1.0 — [DOI de version / version DOI 10.5281/zenodo.24930271](https://doi.org/10.5281/zenodo.24930271) · version 2.0.0 — [10.5281/zenodo.23559027](https://doi.org/10.5281/zenodo.23559027) · [DOI concept 10.5281/zenodo.19910815](https://doi.org/10.5281/zenodo.19910815), qui renvoie vers la dernière version publiée / which resolves to the latest published version.
+**Archive Zenodo / Zenodo archive**: version 2.2.0 — [DOI de version / version DOI 10.5281/zenodo.24983272](https://doi.org/10.5281/zenodo.24983272) · version 2.1.0 — [10.5281/zenodo.24930271](https://doi.org/10.5281/zenodo.24930271) · version 2.0.0 — [10.5281/zenodo.23559027](https://doi.org/10.5281/zenodo.23559027) · [DOI concept 10.5281/zenodo.19910815](https://doi.org/10.5281/zenodo.19910815), qui renvoie vers la dernière version publiée / which resolves to the latest published version.
 
 ## Français
 
@@ -75,7 +75,7 @@ L’état du projet, les contrôles réalisés et les limites connues sont décr
 
 ### Citation
 
-Le fichier `CITATION.cff` (bouton « Cite this repository » sur GitHub) donne la référence à jour ; auteur : Olivier J. Manzoni. Pour citer précisément la version 2.1.0, utilisez son DOI : [10.5281/zenodo.24930271](https://doi.org/10.5281/zenodo.24930271) (version 2.0.0 : [10.5281/zenodo.23559027](https://doi.org/10.5281/zenodo.23559027)). Pour citer le projet toutes versions confondues, utilisez le DOI concept : [10.5281/zenodo.19910815](https://doi.org/10.5281/zenodo.19910815).
+Le fichier `CITATION.cff` (bouton « Cite this repository » sur GitHub) donne la référence à jour ; auteur : Olivier J. Manzoni. Pour citer précisément la version 2.2.0, utilisez son DOI : [10.5281/zenodo.24983272](https://doi.org/10.5281/zenodo.24983272) (version 2.1.0 : [10.5281/zenodo.24930271](https://doi.org/10.5281/zenodo.24930271) ; version 2.0.0 : [10.5281/zenodo.23559027](https://doi.org/10.5281/zenodo.23559027)). Pour citer le projet toutes versions confondues, utilisez le DOI concept : [10.5281/zenodo.19910815](https://doi.org/10.5281/zenodo.19910815).
 
 ## English
 
@@ -140,7 +140,7 @@ Project status, checks, and known limitations are described in [POINT_PROJET.md]
 
 ### Citation
 
-The `CITATION.cff` file (“Cite this repository” button on GitHub) gives the current reference; author: Olivier J. Manzoni. For the specific version 2.1.0, cite its version DOI: [10.5281/zenodo.24930271](https://doi.org/10.5281/zenodo.24930271) (version 2.0.0: [10.5281/zenodo.23559027](https://doi.org/10.5281/zenodo.23559027)). For the project across all versions, use the concept DOI: [10.5281/zenodo.19910815](https://doi.org/10.5281/zenodo.19910815).
+The `CITATION.cff` file (“Cite this repository” button on GitHub) gives the current reference; author: Olivier J. Manzoni. For the specific version 2.2.0, cite its version DOI: [10.5281/zenodo.24983272](https://doi.org/10.5281/zenodo.24983272) (version 2.1.0: [10.5281/zenodo.24930271](https://doi.org/10.5281/zenodo.24930271); version 2.0.0: [10.5281/zenodo.23559027](https://doi.org/10.5281/zenodo.23559027)). For the project across all versions, use the concept DOI: [10.5281/zenodo.19910815](https://doi.org/10.5281/zenodo.19910815).
 
 ## Español
 
@@ -199,7 +199,7 @@ Las figuras pueden descargarse en PDF, SVG o PNG (300 dpi). Las páginas de esta
 
 ### Cita
 
-El archivo `CITATION.cff` (botón «Cite this repository» en GitHub) da la referencia actual; autor: Olivier J. Manzoni. Para la versión 2.1.0, cite su DOI de versión: [10.5281/zenodo.24930271](https://doi.org/10.5281/zenodo.24930271). Para el proyecto en todas sus versiones, use el DOI concepto: [10.5281/zenodo.19910815](https://doi.org/10.5281/zenodo.19910815).
+El archivo `CITATION.cff` (botón «Cite this repository» en GitHub) da la referencia actual; autor: Olivier J. Manzoni. Para la versión 2.2.0, cite su DOI de versión: [10.5281/zenodo.24983272](https://doi.org/10.5281/zenodo.24983272) (versión 2.1.0: [10.5281/zenodo.24930271](https://doi.org/10.5281/zenodo.24930271)). Para el proyecto en todas sus versiones, use el DOI concepto: [10.5281/zenodo.19910815](https://doi.org/10.5281/zenodo.19910815).
 
 ## Italiano
 
@@ -258,7 +258,7 @@ Le figure possono essere scaricate in PDF, SVG o PNG (300 dpi). Le pagine di sta
 
 ### Citazione
 
-Il file `CITATION.cff` (pulsante «Cite this repository» su GitHub) fornisce il riferimento attuale; autore: Olivier J. Manzoni. Per la versione 2.1.0, citate il suo DOI di versione: [10.5281/zenodo.24930271](https://doi.org/10.5281/zenodo.24930271). Per il progetto in tutte le sue versioni, usate il DOI concept: [10.5281/zenodo.19910815](https://doi.org/10.5281/zenodo.19910815).
+Il file `CITATION.cff` (pulsante «Cite this repository» su GitHub) fornisce il riferimento attuale; autore: Olivier J. Manzoni. Per la versione 2.2.0, citate il suo DOI di versione: [10.5281/zenodo.24983272](https://doi.org/10.5281/zenodo.24983272) (versione 2.1.0: [10.5281/zenodo.24930271](https://doi.org/10.5281/zenodo.24930271)). Per il progetto in tutte le sue versioni, usate il DOI concept: [10.5281/zenodo.19910815](https://doi.org/10.5281/zenodo.19910815).
 
 ## Licence / License / Licencia / Licenza
 

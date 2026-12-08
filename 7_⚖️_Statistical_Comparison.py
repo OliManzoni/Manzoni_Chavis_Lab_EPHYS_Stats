@@ -4,15 +4,16 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 import streamlit as st
+from ephys_i18n import localize
 from ephys_io import read_table, digest, bundle
 from ephys_stats import prepare, unit_means, descriptives, pairwise, adjust_family, mixed_model
 from ephys_ui import session_compute
 from ephys_tutorials import render_beginner_guide
 
 lang = st.session_state.get("global_language", "Français")
-en = lang == "English"
+en = lang != "Français"
 def tr(fr, english):
-    return english if en else fr
+    return localize(english, lang) if en else fr
 
 render_beginner_guide("stats", lang)
 st.title(tr("⚖️ Statistiques et figures de population", "⚖️ Statistics and population figures"))

@@ -3,15 +3,16 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
+from ephys_i18n import localize
 from ephys_analysis import read_abf, analyze_spikes, analyze_spontaneous, detect_step_window
 from ephys_io import digest, bundle
 from ephys_ui import session_compute
 from ephys_tutorials import render_beginner_guide
 
 lang = st.session_state.get("global_language", "Français")
-en = lang == "English"
+en = lang != "Français"
 def tr(fr, english):
-    return english if en else fr
+    return localize(english, lang) if en else fr
 
 render_beginner_guide("batch", lang)
 st.title(tr("📦 Analyse de plusieurs enregistrements", "📦 Batch analysis"))

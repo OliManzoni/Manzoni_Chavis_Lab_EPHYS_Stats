@@ -1,6 +1,10 @@
-"""Bilingual beginner guides shown at the top of each suite page."""
+"""Beginner guides shown at the top of each suite page (French and English; Spanish and Italian via ephys_i18n)."""
 
 import streamlit as st
+
+from ephys_i18n import install as _install_i18n
+
+_install_i18n()
 
 GUIDES = {
     "overview": {
@@ -8,22 +12,22 @@ GUIDES = {
             "Bien démarrer",
             "Cette suite regroupe plusieurs outils indépendants. Choisissez une page dans le menu de gauche, puis lisez son guide avant de charger les données.",
             [
-                "Choisissez **Français** ou **English** dans le sélecteur de langue, en haut du menu latéral.",
+                "Choisissez la langue (**Français**, **English**, **Español** ou **Italiano**) dans le sélecteur en haut du menu latéral.",
                 "Ouvrez l’analyse correspondant à votre protocole : plasticité (fEPSP ou EPSC en cellule entière), pharmacologie (agoniste ou antagoniste, doses cumulées), excitabilité, événements spontanés, lots, courbes ou statistiques.",
                 "Respectez les formats d’entrée indiqués par chaque outil. Les fichiers ABF sont utilisés pour les analyses de traces ; les outils de population et de statistiques lisent les tableaux CSV exportés.",
                 "Renseignez les identifiants biologiques (**Condition**, **Animal_ID**, **Cell_ID**) lorsque l’outil le demande, puis vérifiez les tracés et les tableaux avant d’interpréter les résultats.",
-                "Téléchargez les tableaux et figures depuis le bouton d’export de la page. Le README bilingue décrit les entrées, les sorties et les limites de la suite.",
+                "Téléchargez les tableaux et figures depuis le bouton d’export de la page. Le README (français, anglais, espagnol, italien) décrit les entrées, les sorties et les limites de la suite.",
             ],
         ),
         "English": (
             "Getting started",
             "The suite contains several independent tools. Choose a page from the left menu and read its guide before uploading data.",
             [
-                "Choose **English** or **Français** from the language selector at the top of the sidebar.",
+                "Choose the language (**Français**, **English**, **Español** or **Italiano**) from the selector at the top of the sidebar.",
                 "Open the analysis that matches your protocol: plasticity (fEPSP or whole-cell EPSC), pharmacology (agonist or antagonist, cumulative doses), excitability, spontaneous events, batch processing, curves, or statistics.",
                 "Use the input format requested by each tool. ABF files are used for trace analyses; population and statistics tools read exported CSV tables.",
                 "Enter biological identifiers (**Condition**, **Animal_ID**, **Cell_ID**) when requested, and inspect traces and tables before interpreting results.",
-                "Download tables and figures from the page export button. The bilingual README describes inputs, outputs, and suite limitations.",
+                "Download tables and figures from the page export button. The README (French, English, Spanish, Italian) describes inputs, outputs, and suite limitations.",
             ],
         ),
     },
@@ -254,8 +258,10 @@ GUIDES = {
 
 def render_beginner_guide(tool: str, language: str) -> None:
     """Render a concise, localized workflow guide."""
-    selected_language = language if language in ("Français", "English") else "Français"
-    title, introduction, steps = GUIDES[tool][selected_language]
+    from ephys_i18n import base_language, localize
+    title, introduction, steps = GUIDES[tool][base_language(language)]
+    title, introduction = localize(title, language), localize(introduction, language)
+    steps = [localize(step, language) for step in steps]
     with st.expander(f"📘 {title}", expanded=False):
         st.write(introduction)
         for index, step in enumerate(steps, start=1):

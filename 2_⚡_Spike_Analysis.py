@@ -4,6 +4,7 @@ from ephys_analysis import read_abf, analyze_spikes, detect_step_window
 from ephys_io import digest
 from ephys_ui import session_compute
 import streamlit as st
+from ephys_i18n import localize_table
 from ephys_tutorials import render_beginner_guide
 import pyabf
 import numpy as np
@@ -40,6 +41,7 @@ T = {
     "exp_sweeps": {"Français": "💾 Exporter les Données par Sweep (CSV)", "English": "💾 Export Sweep Data (CSV)"},
     "readme_title": {"Français": "📚 README, Formalisme & Citation", "English": "📚 README, Formalism & Citation"}
 }
+localize_table(T, lang)
 
 # --- EN-TÊTE INSTITUTIONNEL ---
 col_l, col_r = st.columns([2, 5]) 

@@ -2,7 +2,7 @@ import streamlit as st
 from ephys_tutorials import render_beginner_guide
 
 lang = st.session_state.get("global_language", "Français")
-english = lang == "English"
+english = lang != "Français"
 
 if english:
     st.title("🧠 Chavis-Manzoni Lab — Electrophysiology Analysis Suite")

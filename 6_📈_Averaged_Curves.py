@@ -4,20 +4,20 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 import streamlit as st
+from ephys_i18n import localize
 from ephys_io import read_table, digest, bundle
 from ephys_ui import session_compute
 from ephys_tutorials import render_beginner_guide
 
 lang = st.session_state.get("global_language", "Français")
-en = lang == "English"
+en = lang != "Français"
 def tr(fr, english):
-    return english if en else fr
+    return localize(english, lang) if en else fr
 
 render_beginner_guide("curves", lang)
-mode = st.radio(tr("Type de courbes", "Curve type"),
-                [tr("Excitabilité : f-I et I-V", "Excitability: f-I and I-V"), tr("Cinétiques de plasticité", "Plasticity time courses")],
-                horizontal=True)
-if mode.startswith(("Cinétiques", "Plasticity")):
+_modes = [tr("Excitabilité : f-I et I-V", "Excitability: f-I and I-V"), tr("Cinétiques de plasticité", "Plasticity time courses")]
+mode = st.radio(tr("Type de courbes", "Curve type"), _modes, horizontal=True)
+if mode == _modes[1]:
     from plasticity_pages import render_population
     render_population(tr)
     st.stop()

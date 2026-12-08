@@ -172,9 +172,8 @@ def render_batch(kind, tr):
     bin_min = p3.number_input(tr("Bins (min)", "Bins (min)"), min_value=.1, value=1., step=.5)
     norm = _window_inputs(tr, ("Référence 100 % (min)", "100% reference (min)"), f"bp_{kind}_norm", -10., 0.)
     late = _window_inputs(tr, ("Fenêtre tardive (min)", "Late window (min)"), f"bp_{kind}_late", 30., 40.)
-    negative = st.radio(tr("Polarité de la réponse", "Response polarity"),
-                        [tr("Vers le bas (fEPSP négatif / EPSC entrant)", "Downward (negative fEPSP / inward EPSC)"),
-                         tr("Vers le haut", "Upward")], horizontal=True).startswith(("Vers le bas", "Downward"))
+    _pols = [tr("Vers le bas (fEPSP négatif / EPSC entrant)", "Downward (negative fEPSP / inward EPSC)"), tr("Vers le haut", "Upward")]
+    negative = st.radio(tr("Polarité de la réponse", "Response polarity"), _pols, horizontal=True) == _pols[0]
     zero = _window_inputs(tr, ("Zéro (s)", "Zero (s)"), f"bp_{kind}_zero", .03 if not is_wc else .09, .1 if not is_wc else .099)
     peak = _window_inputs(tr, ("Pic (s)", "Peak (s)"), f"bp_{kind}_peak", .108 if not is_wc else .1, .14 if not is_wc else .13)
     params = dict(kind=kind, interval_s=interval, induction_min=induction, auto_induction=params_auto_induction, bin_min=bin_min, normalization_min=norm,
@@ -190,11 +189,11 @@ def render_batch(kind, tr):
         params["peak_avg_ms"] = st.number_input(tr("Moyenne autour du pic (± ms)", "Average around the peak (± ms)"), min_value=0., value=.2)
         params["ppr_s"] = _window_inputs(tr, ("Pic 2 (s)", "Peak 2 (s)"), "bp_ppr", .15, .18) \
             if st.checkbox(tr("Paires de pulses (PPR)", "Paired pulses (PPR)"), False) else None
-        tp_mode = st.radio(tr("Test pulse", "Test pulse"), [tr("Détecté dans la commande de chaque fichier", "Detected from each file's command"),
-                                                           tr("Fenêtre et amplitude communes", "Shared window and amplitude"),
-                                                           tr("Aucun", "None")], horizontal=True)
-        params["test_pulse"] = "auto" if tp_mode.startswith(("Détecté", "Detected")) else None
-        if tp_mode.startswith(("Fenêtre", "Shared")):
+        _tp_modes = [tr("Détecté dans la commande de chaque fichier", "Detected from each file's command"),
+                     tr("Fenêtre et amplitude communes", "Shared window and amplitude"), tr("Aucun", "None")]
+        tp_mode = st.radio(tr("Test pulse", "Test pulse"), _tp_modes, horizontal=True)
+        params["test_pulse"] = "auto" if tp_mode == _tp_modes[0] else None
+        if tp_mode == _tp_modes[1]:
             tp = _window_inputs(tr, ("Test pulse (s)", "Test pulse (s)"), "bp_tp", .02, .07)
             params["test_pulse"] = (tp[0], tp[1], st.number_input(tr("Amplitude du pulse (mV)", "Pulse amplitude (mV)"), value=-5.))
         params["rs_tolerance_pct"] = st.number_input(tr("Tolérance de variation de Rs (%)", "Rs change tolerance (%)"), min_value=1., value=20.)

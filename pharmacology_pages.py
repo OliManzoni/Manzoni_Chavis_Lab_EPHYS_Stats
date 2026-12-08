@@ -18,6 +18,7 @@ from ephys_plasticity import (detect_test_pulse, measure_sweep, fepsp_measure, s
                               detect_cnqx_washin)
 from ephys_ui import recording_metadata, session_compute, show_figure
 from ephys_tutorials import render_beginner_guide
+from ephys_i18n import localize
 
 PHASE_COLORS = ['#1f77b4', '#d62728', '#ff7f0e', '#9467bd', '#8c564b', '#e377c2', '#17becf', '#bcbd22']
 
@@ -33,8 +34,8 @@ def _command_of(abf, sweep):
 
 def render(kind):
     lang = st.session_state.get('global_language', 'Français')
-    en = lang == 'English'
-    tr = lambda fr, english: english if en else fr
+    en = lang != 'Français'
+    tr = lambda fr, english: localize(english, lang) if en else fr
     wc = kind == 'wc'
     key = f'ph_{kind}'
 
@@ -117,9 +118,9 @@ def render(kind):
     st.sidebar.header(tr('💊 2. Molécule et protocole', '💊 2. Drug and protocol'))
     drug = st.sidebar.text_input(tr('Molécule', 'Drug'), '', placeholder='ex. WIN55,212-2', key=f'{key}_drug')
     unit = st.sidebar.selectbox(tr('Unité de concentration', 'Concentration unit'), ['nM', 'µM', 'mM', 'pM'], index=1, key=f'{key}_unit')
-    mode = st.sidebar.radio(tr('Protocole', 'Protocol'), [tr('Application unique', 'Single application'),
-                                                           tr('Doses cumulées croissantes', 'Cumulative increasing doses')], key=f'{key}_mode')
-    cumulative = mode.startswith(('Doses', 'Cumulative'))
+    modes = [tr('Application unique', 'Single application'), tr('Doses cumulées croissantes', 'Cumulative increasing doses')]
+    mode = st.sidebar.radio(tr('Protocole', 'Protocol'), modes, key=f'{key}_mode')
+    cumulative = mode == modes[1]
     st.sidebar.caption(tr(f'Sweeps numérotés de 0 à {n_sweeps - 1}, tous fichiers confondus.',
                           f'Sweeps numbered 0 to {n_sweeps - 1} across all files.'))
     washout = None
@@ -159,9 +160,8 @@ def render(kind):
     if stimuli:
         st.sidebar.caption(tr('Stimulation détectée à ' + ', '.join(f'{x*1000:.1f}' for x in stimuli) + ' ms.',
                               'Stimulation detected at ' + ', '.join(f'{x*1000:.1f}' for x in stimuli) + ' ms.'))
-    pol = st.sidebar.radio(tr('Polarité de la réponse', 'Response polarity'),
-                           [tr('Vers le bas', 'Downward'), tr('Vers le haut', 'Upward')], key=f'{key}_pol')
-    downward = pol.startswith(('Vers le bas', 'Downward'))
+    pols = [tr('Vers le bas', 'Downward'), tr('Vers le haut', 'Upward')]
+    downward = st.sidebar.radio(tr('Polarité de la réponse', 'Response polarity'), pols, key=f'{key}_pol') == pols[0]
     c9, c10 = st.sidebar.columns(2)
     zero_win = (c9.number_input(tr('Zéro : début', 'Zero: start'), value=round(aw['zero'][0], 4), format='%.4f', key=f'{key}_z0'),
                 c10.number_input(tr('Zéro : fin', 'Zero: end'), value=round(aw['zero'][1], 4), format='%.4f', key=f'{key}_z1'))
